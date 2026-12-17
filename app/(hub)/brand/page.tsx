@@ -17,7 +17,12 @@ const VOICE_PAIRS = [
 export default async function BrandPage() {
   const viewer = await requireViewer();
   const index = await getIndex();
-  const logoFolder = Object.values(index.folders).find((f) => f.parentId && /logo/i.test(f.name));
+  // Of the folders with "logo" in the name, use the one holding the most images directly,
+  // so a parent like "Logos & Brand" (PDFs, subfolders) doesn't win over its "Logos" subfolder.
+  const imageCount = (f: { assetIds: string[] }) => f.assetIds.filter((id) => index.assets[id].kind === "image").length;
+  const logoFolder = Object.values(index.folders)
+    .filter((f) => f.parentId && /logo/i.test(f.name) && imageCount(f) > 0)
+    .sort((a, b) => imageCount(b) - imageCount(a))[0];
   const logoFiles = logoFolder ? logoFolder.assetIds.map((id) => index.assets[id]) : [];
 
   return (
