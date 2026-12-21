@@ -2,15 +2,16 @@ import { GoogleAuth } from "google-auth-library";
 import { config } from "./config";
 
 /**
- * "read" covers the library and the settings sheet. "write" is used only for franchisee
- * uploads; the service account can still only write where it has been given access
- * (the uploads Shared Drive).
+ * "read" covers the library and the settings sheet. "write" is used for franchisee uploads,
+ * location documents and the admin pages' edits to the settings sheet; the service account
+ * can still only write where it has been given access (the uploads Shared Drive, and the
+ * sheet if it's shared as Editor).
  */
 export type Access = "read" | "write";
 
 const SCOPES: Record<Access, string[]> = {
   read: ["https://www.googleapis.com/auth/drive.readonly", "https://www.googleapis.com/auth/spreadsheets.readonly"],
-  write: ["https://www.googleapis.com/auth/drive"],
+  write: ["https://www.googleapis.com/auth/drive", "https://www.googleapis.com/auth/spreadsheets"],
 };
 
 const auths: Partial<Record<Access, GoogleAuth>> = {};

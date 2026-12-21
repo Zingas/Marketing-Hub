@@ -10,6 +10,12 @@ export function currentMonth(now = new Date()): string {
   return `${year}-${month}`;
 }
 
+/** "2026-12" → "2027-01" */
+export function nextMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+}
+
 export function isMonth(value: string | undefined): value is string {
   return !!value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }

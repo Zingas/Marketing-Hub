@@ -58,6 +58,36 @@ export interface HubUser {
   name: string;
   location: string;
   role: "admin" | "franchisee";
+  /** "Owner" or "Team", shown on the location page. */
+  position: string;
+}
+
+export type LocationStatus = "Pre-launch" | "Open" | "Archived";
+
+/** A row of the Locations tab. `name` is the key the Users and Scripts tabs refer to. */
+export interface HubLocation {
+  name: string;
+  /** What follows "Hi, Zinga's of" on the location page. Falls back to the name. */
+  displayName: string;
+  /** "YYYY-MM-DD", or "" when not set. */
+  launchDate: string;
+  territory: string;
+  status: LocationStatus;
+}
+
+/**
+ * A row of the Location plan tab: the numbers and dates on a location's overview.
+ *   stat       Label, Value, Note           a tile in the row at the top
+ *   milestone  Date, Label                  a line under "Coming up"
+ *   phase      Date (start), Label, Note    a segment of the year-one bar
+ */
+export interface PlanItem {
+  location: string;
+  kind: "stat" | "milestone" | "phase";
+  date: string;
+  label: string;
+  value: string;
+  note: string;
 }
 
 export interface Script {
@@ -73,6 +103,8 @@ export interface Script {
   /** e.g. "30 seconds" */
   length: string;
   exampleUrl?: string;
+  /** The location this script was written for. Blank means every location. */
+  location: string;
 }
 
 export interface HubSettings {
@@ -80,6 +112,8 @@ export interface HubSettings {
   announcements: Announcement[];
   users: HubUser[];
   scripts: Script[];
+  locations: HubLocation[];
+  plan: PlanItem[];
 }
 
 /** A file a franchisee uploaded for a script. */
@@ -90,6 +124,20 @@ export interface Upload {
   mimeType: string;
   createdTime: string;
   uploadedBy?: string;
+  /** Set when someone at HQ has reviewed the clip. */
+  review?: "approved" | "reshoot";
+  reviewNote?: string;
+}
+
+/** A file in a location's private documents folder. */
+export interface LocationDoc {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number | null;
+  modifiedTime: string;
+  pinned: boolean;
+  hidden: boolean;
 }
 
 export interface Viewer {

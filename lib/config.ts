@@ -22,6 +22,11 @@ export const config = {
    * have no storage of their own and can't own files in someone's My Drive.
    */
   uploadsFolderId: process.env.HUB_UPLOADS_FOLDER_ID ?? "",
+  /**
+   * Optional: where each location's private documents go. By default they go in a
+   * "_Location documents" folder inside the uploads Shared Drive.
+   */
+  locationDocsFolderId: process.env.HUB_LOCATION_DOCS_FOLDER_ID ?? "",
   /** Share each location's upload folder with that location's people, so it shows up in their Google Drive. */
   shareUploadFolders: process.env.HUB_SHARE_UPLOAD_FOLDERS !== "0",
   /** Vercel sends this with scheduled (cron) requests. */
