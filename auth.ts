@@ -1,7 +1,7 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import { resolveAccess } from "@/lib/access";
-import { getUsersFresh } from "@/lib/settings";
+import { getSettingsFresh } from "@/lib/settings";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [Google],
@@ -10,7 +10,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     async signIn({ user, profile }) {
       if (!user.email || profile?.email_verified === false) return false;
-      return resolveAccess(user.email, await getUsersFresh()) !== null;
+      return resolveAccess(user.email, await getSettingsFresh()) !== null;
     },
   },
 });

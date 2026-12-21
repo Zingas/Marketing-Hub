@@ -1,27 +1,26 @@
 import "server-only";
+import { activeLocations, emailsAt, findLocation, scriptsFor } from "./locations";
 import { isMonth } from "./months";
 import { getSettings } from "./settings";
-import type { HubSettings, Script, Viewer } from "./types";
-import { ensureFolders } from "./uploads";
+import type { HubSettings, Script, Upload, Viewer } from "./types";
+import { ensureFolders, listUploads, type UploadFolders } from "./uploads";
 
-/** Every location named on the Users tab, alphabetically. */
+export { emailsAt };
+
+/** Every location that isn't archived, by name, in display order. */
 export function locationsOf(settings: HubSettings): string[] {
-  return [...new Set(settings.users.map((u) => u.location).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-}
-
-export function emailsAt(settings: HubSettings, location: string): string[] {
-  return settings.users.filter((u) => u.location === location).map((u) => u.email);
+  return activeLocations(settings).map((l) => l.name);
 }
 
 /**
- * Which location's uploads this person is working with. Franchisees always get their own;
- * admins can pick any location on the Users tab.
+ * Which location's videos this person is working with. Franchisees always get their own;
+ * admins can pick any location.
  */
 export function pickLocation(viewer: Viewer, settings: HubSettings, requested?: string | null): string | null {
   if (viewer.role === "admin") {
-    const locations = locationsOf(settings);
-    if (requested && locations.includes(requested)) return requested;
-    return viewer.location || locations[0] || null;
+    const found = findLocation(settings, requested);
+    if (found) return found.name;
+    return viewer.location || locationsOf(settings)[0] || null;
   }
   return viewer.location || null;
 }
@@ -36,8 +35,21 @@ export async function resolveTarget(viewer: Viewer, input: { month?: string | nu
     return { ok: false, status: 403, message: "Your account isn't linked to a location yet. Ask the marketing team to add it on the Users tab." };
   }
   if (!isMonth(input.month ?? undefined)) return { ok: false, status: 400, message: "Missing or invalid month." };
-  const script = settings.scripts.find((s) => s.month === input.month && s.id === input.script);
+  const script = scriptsFor(settings, location, input.month!).find((s) => s.id === input.script);
   if (!script) return { ok: false, status: 404, message: "That script isn't on this month's list anymore. Reload the page." };
   const folders = await ensureFolders(location, script.month, [script], emailsAt(settings, location));
   return { ok: true, script, location, folderId: folders.scriptFolderIds[script.id] };
+}
+
+/** A location's scripts for a month, with what's been uploaded under each. Creates the folders if needed. */
+export async function loadClips(
+  settings: HubSettings,
+  location: string,
+  month: string,
+): Promise<{ scripts: Script[]; folders: UploadFolders | null; uploads: Record<string, Upload[]> }> {
+  const scripts = scriptsFor(settings, location, month);
+  if (!scripts.length) return { scripts, folders: null, uploads: {} };
+  const folders = await ensureFolders(location, month, scripts, emailsAt(settings, location));
+  const lists = await Promise.all(scripts.map((s) => listUploads(folders.scriptFolderIds[s.id])));
+  return { scripts, folders, uploads: Object.fromEntries(scripts.map((s, i) => [s.id, lists[i]])) };
 }

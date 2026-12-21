@@ -3,7 +3,6 @@ import { signOut } from "@/auth";
 import { isDemo } from "@/lib/config";
 import type { Viewer } from "@/lib/types";
 import { Logo } from "./Logo";
-import { MainNav } from "./MainNav";
 
 export function Header({ viewer }: { viewer: Viewer }) {
   async function signOutAction() {
@@ -18,7 +17,6 @@ export function Header({ viewer }: { viewer: Viewer }) {
           <Logo markColor="var(--gold)" title="Zinga's Marketing Hub home" />
           <span>Marketing Hub</span>
         </Link>
-        <MainNav />
         <form action="/search" role="search" className="header-search">
           <label htmlFor="header-q" className="visually-hidden">
             Search the library

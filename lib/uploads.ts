@@ -32,7 +32,7 @@ export function driveFolderLink(id: string) {
   return isDemo ? null : `https://drive.google.com/drive/folders/${id}`;
 }
 
-function safeName(text: string) {
+export function safeName(text: string) {
   return text.replace(/[/\\]/g, "-").replace(/\s+/g, " ").trim().slice(0, 120) || "Untitled";
 }
 
@@ -68,7 +68,7 @@ const FOLDER_CACHE_MS = 10 * 60 * 1000;
 const folderCache = new Map<string, { at: number; id: Promise<string> }>();
 
 /** Finds a folder by name under a parent, creating it if needed. Concurrent calls share one lookup. */
-async function folderIn(parentId: string, name: string): Promise<string> {
+export async function folderIn(parentId: string, name: string): Promise<string> {
   const key = `${parentId}/${name}`;
   const hit = folderCache.get(key);
   if (hit && Date.now() - hit.at < FOLDER_CACHE_MS) return hit.id;
@@ -129,7 +129,7 @@ export interface UploadFolders {
 /** Makes sure the location, month and script folders exist, and that the location's people can open them. */
 export async function ensureFolders(location: string, month: string, scripts: Script[], shareWith: string[]): Promise<UploadFolders> {
   const root = isDemo ? "demo-uploads" : config.uploadsFolderId;
-  if (!root) throw new Error("HUB_UPLOADS_FOLDER_ID is not set. See README → Social media uploads.");
+  if (!root) throw new Error("HUB_UPLOADS_FOLDER_ID is not set. See README → Video uploads and reviews.");
 
   const locationFolderId = await folderIn(root, safeName(location));
   await shareFolder(locationFolderId, shareWith).catch((error) => console.warn("Sharing the upload folder failed:", error));
@@ -157,7 +157,78 @@ export async function listUploads(folderId: string): Promise<Upload[]> {
     mimeType: f.mimeType,
     createdTime: f.createdTime,
     uploadedBy: f.appProperties?.hubUploader,
+    review: f.appProperties?.hubReview === "approved" || f.appProperties?.hubReview === "reshoot" ? f.appProperties.hubReview : undefined,
+    reviewNote: f.appProperties?.hubReviewNote || undefined,
   }));
+}
+
+/** Notes are stored with the file in Drive, which caps each property at about 120 bytes. */
+export const MAX_REVIEW_NOTE = 100;
+
+/**
+ * Records HQ's review of an uploaded clip. Passing null clears it. Only files inside the
+ * uploads Shared Drive can be reviewed.
+ */
+export async function setReview(fileId: string, review: "approved" | "reshoot" | null, note: string): Promise<boolean> {
+  const trimmed = Buffer.from(note.trim()).subarray(0, MAX_REVIEW_NOTE).toString("utf8").replace(/\uFFFD$/, "");
+  if (isDemo) {
+    for (const list of demo.files.values()) {
+      const file = list.find((f) => f.id === fileId);
+      if (file) {
+        file.review = review ?? undefined;
+        file.reviewNote = review ? trimmed || undefined : undefined;
+        return true;
+      }
+    }
+    return false;
+  }
+  if (!(await inUploadsDrive(fileId))) return false;
+  const res = await googleFetch(
+    `${API}/${encodeURIComponent(fileId)}?supportsAllDrives=true`,
+    {
+      method: "PATCH",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ appProperties: { hubReview: review, hubReviewNote: review && trimmed ? trimmed : null } }),
+    },
+    "write",
+  );
+  return res.ok;
+}
+
+async function inUploadsDrive(fileId: string): Promise<{ name: string; mimeType: string } | null> {
+  const file = await googleJson<{ driveId?: string; name: string; mimeType: string }>(
+    `${API}/${encodeURIComponent(fileId)}?fields=driveId,name,mimeType&supportsAllDrives=true`,
+    {},
+    "write",
+  ).catch(() => null);
+  if (!file) return null;
+  // The setting may name the Shared Drive itself or a folder inside it.
+  const root = await googleJson<{ driveId?: string; id: string }>(
+    `${API}/${encodeURIComponent(config.uploadsFolderId)}?fields=id,driveId&supportsAllDrives=true`,
+    {},
+    "write",
+  ).catch(() => null);
+  const driveId = root?.driveId ?? root?.id;
+  return driveId && file.driveId === driveId ? file : null;
+}
+
+/** Streams an uploaded clip for HQ to review in the browser. */
+export async function streamUpload(fileId: string, range: string | null): Promise<Response | null> {
+  if (isDemo) return null;
+  const file = await inUploadsDrive(fileId);
+  if (!file) return null;
+  const res = await googleFetch(
+    `${API}/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
+    { headers: range ? { Range: range } : {} },
+    "write",
+  );
+  if (!res.ok && res.status !== 206) return null;
+  const headers = new Headers({ "Content-Type": res.headers.get("Content-Type") ?? file.mimeType, "Cache-Control": "private, max-age=300" });
+  for (const h of ["Content-Length", "Content-Range", "Accept-Ranges"]) {
+    const v = res.headers.get(h);
+    if (v) headers.set(h, v);
+  }
+  return new Response(res.body, { status: res.status, headers });
 }
 
 /**
