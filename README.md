@@ -140,7 +140,7 @@ All of this is under **HQ** in the sidebar. HQ sees a change right away. Locatio
 
 ### Go-to-market fund and franchise minimums
 
-- HQ enters the minimums once, for a single territory, on **Franchise minimums**. Each one covers a stretch of months counted from launch: the launch month is 1 and the month before is 0. A minimum can be for the whole stretch or for each month, and can be split into paid media and local marketing.
+- HQ enters the minimums once, for a single territory, on **Franchise minimums**. Each one covers a stretch of months counted from launch: the launch month is 1 and the month before is 0. A location that launches after the 15th counts from the next month, so a location that opens March 20 is checked March through June. A minimum can be for the whole stretch or for each month, and can be split into paid media and local marketing.
 - The page also holds what a second territory, and each one after that, adds to the minimum. The hub works out each location's own number from its launch date and territories, so both need to be set on the location's page.
 - If a minimum is also a percent of net revenue, the larger of the two counts. The location or HQ types each month's net revenue on **Spend against plan**, and only months with a figure use the percent. The percent isn't reduced for extra territories.
 - On **Go-to-market fund**, a location lists each option with its cost, one time or every month. Only ticked options count. HQ can mark an option as not counting toward the minimum, with a note that says why.

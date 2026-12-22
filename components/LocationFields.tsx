@@ -15,7 +15,10 @@ export function LocationFields({ location }: { location?: HubLocation }) {
       <div className="field-row">
         <div className="field">
           <label htmlFor="launchDate">Launch date</label>
-          <input id="launchDate" name="launchDate" type="date" defaultValue={location?.launchDate ?? ""} />
+          <input id="launchDate" name="launchDate" type="date" defaultValue={location?.launchDate ?? ""} aria-describedby="launchDate-hint" />
+          <p className="hint" id="launchDate-hint">
+            Budget minimums count from this month, or from the next one if it&rsquo;s after the 15th.
+          </p>
         </div>
         <div className="field">
           <label htmlFor="status">Status</label>

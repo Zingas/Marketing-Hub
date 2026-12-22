@@ -34,6 +34,14 @@ describe("months from launch", () => {
     for (const n of [-3, 0, 1, 4, 11, 12, 25]) expect(monthNumber(LAUNCH, monthAt(LAUNCH, n))).toBe(n);
     expect(monthAt("2027-01-15", 0)).toBe("2026-12");
   });
+  it("counts a launch after the 15th from the next month", () => {
+    expect([0, 1, 2, 3].map((n) => monthAt("2027-03-20", n))).toEqual(["2027-03", "2027-04", "2027-05", "2027-06"]);
+    expect(monthNumber("2027-03-20", "2027-03")).toBe(0);
+    expect(monthAt("2027-01-16", 1)).toBe("2027-02");
+    expect(monthAt("2027-01-15", 1)).toBe("2027-01");
+    expect(monthAt("2026-12-20", 1)).toBe("2027-01");
+    for (const n of [-3, 0, 1, 11, 12, 25]) expect(monthNumber("2026-12-31", monthAt("2026-12-31", n))).toBe(n);
+  });
 });
 
 describe("minimums by territory", () => {
@@ -96,6 +104,14 @@ describe("checking a plan", () => {
     const [launch, steady] = check([item({ cost: "300", billing: "Every month", months: "12", start: "2027-03-01" })]);
     expect(launch.planned.local).toBe(90_000);
     expect(steady.planned.local).toBe(270_000);
+  });
+  it("counts the fourth month of a late-month launch toward the launch window", () => {
+    const launch = "2027-03-20";
+    const items = [item({ cost: "300", billing: "Every month", months: "5", start: "2027-02-01" }), item({ cost: "50" })].map((i) => readItem(i, launch));
+    const [window, steady] = checkPlan({ launch, territories: 1, rules, step, items, spend: [{ month: "2027-06", paidPlanned: "1900" }] as Rec<"spend">[], thisMonth: "2027-02" });
+    expect(window.months.map((m) => m.month)).toEqual(["2027-03", "2027-04", "2027-05", "2027-06"]);
+    expect(window.planned).toEqual({ digital: 190_000, local: 125_000, total: 315_000 });
+    expect(steady.months[0].month).toBe("2027-07");
   });
   it("scales with territories", () => {
     expect(check([], [], 2)[0].minimum.total).toBe(4_200_000);

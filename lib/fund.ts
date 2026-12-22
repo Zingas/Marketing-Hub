@@ -7,8 +7,8 @@ import type { HubLocation } from "./types";
 // The go-to-market fund: what a location plans to spend, month by month, against the minimum
 // its franchise agreement sets. Pure math, shared by the pages and tested in tests/fund.test.ts.
 //
-// Months are counted from launch. Month 1 is the month the location opens, month 0 is the
-// month before. All money is in whole cents.
+// Months are counted from launch. Month 1 is the month the location opens, or the next month
+// if it opens after the 15th. Month 0 is the month before. All money is in whole cents.
 
 export const FUND_KINDS = ["Sponsorship", "Magazine or print ad", "Direct mail", "Home show or event", "Signs and wraps", "Local service or agency fee", "Membership or networking", "Something else"] as const;
 export const BILLING = ["One time", "Every month"] as const;
@@ -70,16 +70,22 @@ export function forTerritories(cents: number, territories: number, step: StepDow
   return Math.round((cents * share) / 100);
 }
 
-/** Months from launch to a calendar month: the launch month is 1, the month before is 0. */
+/** The calendar month counted as month 1. A location that opens after the 15th counts from the next month. */
+function firstMonth(launch: string): string {
+  const month = launch.slice(0, 7);
+  return Number(launch.slice(8, 10)) > 15 ? nextMonth(month) : month;
+}
+
+/** Months from launch to a calendar month: the first month is 1, the month before is 0. */
 export function monthNumber(launch: string, month: string): number {
-  const [ly, lm] = launch.split("-").map(Number);
+  const [ly, lm] = firstMonth(launch).split("-").map(Number);
   const [y, m] = month.split("-").map(Number);
   return (y - ly) * 12 + (m - lm) + 1;
 }
 
 /** The calendar month that is this many months from launch. */
 export function monthAt(launch: string, n: number): string {
-  const [y, m] = launch.split("-").map(Number);
+  const [y, m] = firstMonth(launch).split("-").map(Number);
   const i = y * 12 + (m - 1) + (n - 1);
   return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
 }

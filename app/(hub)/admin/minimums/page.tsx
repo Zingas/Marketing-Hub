@@ -37,7 +37,7 @@ function RuleFields({ id, rule }: { id: string; rule?: Rec<"rules"> }) {
           <input id={`${id}-to`} name="to" inputMode="numeric" defaultValue={rule?.to ?? ""} placeholder="Blank for no end" autoComplete="off" />
         </div>
       </div>
-      <p className="hint">Count from launch. The launch month is 1 and the month before is 0.</p>
+      <p className="hint">Count from launch. The launch month is 1 and the month before is 0. A launch after the 15th counts from the next month.</p>
       <div className="field">
         <label htmlFor={`${id}-basis`}>The minimum is for</label>
         <select id={`${id}-basis`} name="basis" defaultValue={rule?.basis || "period"}>
