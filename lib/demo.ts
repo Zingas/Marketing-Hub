@@ -193,6 +193,25 @@ export const SAMPLE_SCRIPT_ROWS: string[][] = [
     "Pick a project you have good photos or video of.\nFilm yourself telling the story in one take, under a minute.\nUpload the project photos and clips too.",
     "45 to 60 seconds",
   ],
+  // Written for one location: only Vero Beach sees these (the Location column).
+  [
+    "2027-01",
+    "We open March 1",
+    "I'm [your name], and Zinga's is coming to Vero Beach on March 1.\nWe do louvered pergolas, motorized screens and shades, made for Florida sun and Florida bugs.\nBook a free consultation now and you'll be first on the install calendar.",
+    "Film outside in shade, around mid-morning.\nPhone at eye level, vertical.\nDo three takes and upload them all.",
+    "20 seconds",
+    "",
+    "Vero Beach, FL",
+  ],
+  [
+    "2027-01",
+    "What a louvered pergola does in Vero Beach",
+    "Noon sun on a pool deck in Vero Beach is a lot.\nThese louvers turn. Open for the morning, closed at noon, angled for the late afternoon.\nShade when you want it, sky when you don't.",
+    "Ask HQ for a demo install to film if you don't have one yet.\nClose-up of the louvers turning, held for the whole movement.\nWide shot from the pool looking back at the house.",
+    "30 seconds",
+    "",
+    "Vero Beach, FL",
+  ],
 ];
 
 export const demoSettings: HubSettings = {
@@ -230,9 +249,28 @@ export const demoSettings: HubSettings = {
     },
   ],
   users: [
-    { email: "demo@zingashome.com", name: "Alex Rivera", location: "Vero Beach, FL", role: "admin" },
-    { email: "owner.nashville@example.com", name: "Sam Carter", location: "Nashville, TN", role: "franchisee" },
-    { email: "owner.omaha@example.com", name: "Jordan Lee", location: "Omaha, NE", role: "franchisee" },
+    { email: "demo@zingashome.com", name: "Alex Rivera", location: "Vero Beach, FL", role: "admin", position: "Owner" },
+    { email: "office.verobeach@example.com", name: "Casey Morgan", location: "Vero Beach, FL", role: "franchisee", position: "Team" },
+    { email: "owner.nashville@example.com", name: "Sam Carter", location: "Nashville, TN", role: "franchisee", position: "Owner" },
+    { email: "owner.omaha@example.com", name: "Jordan Lee", location: "Omaha, NE", role: "franchisee", position: "Owner" },
   ],
   scripts: parseScripts(SAMPLE_SCRIPT_ROWS),
+  // Sample locations and plan rows, so the location pages have something to show.
+  locations: [
+    { name: "Vero Beach, FL", displayName: "Vero Beach", launchDate: "2027-03-01", territory: "2 territories · 18 ZIPs", status: "Pre-launch" },
+    { name: "Nashville, TN", displayName: "Nashville", launchDate: "2026-04-06", territory: "1 territory · 11 ZIPs", status: "Open" },
+    { name: "Omaha, NE", displayName: "Omaha", launchDate: "2026-09-14", territory: "1 territory · 9 ZIPs", status: "Open" },
+  ],
+  plan: [
+    { location: "Vero Beach, FL", kind: "stat", date: "", label: "Launch budget", value: "$60,000", note: "February 15 through May" },
+    { location: "Vero Beach, FL", kind: "stat", date: "", label: "Appointment goal", value: "240", note: "Year one" },
+    { location: "Vero Beach, FL", kind: "stat", date: "", label: "Owner households", value: "148,000", note: "Across your 18 ZIPs" },
+    { location: "Vero Beach, FL", kind: "phase", date: "2026-12-01", label: "Pre-launch", value: "", note: "" },
+    { location: "Vero Beach, FL", kind: "phase", date: "2027-02-15", label: "Launch window", value: "", note: "" },
+    { location: "Vero Beach, FL", kind: "phase", date: "2027-06-01", label: "Steady months", value: "", note: "" },
+    { location: "Vero Beach, FL", kind: "phase", date: "2028-02-29", label: "End", value: "", note: "" },
+    { location: "Vero Beach, FL", kind: "milestone", date: "2027-02-15", label: "Paid media goes live.", value: "", note: "" },
+    { location: "Vero Beach, FL", kind: "milestone", date: "2027-03-01", label: "Launch day. HQ is in market with you for training.", value: "", note: "" },
+    { location: "Vero Beach, FL", kind: "milestone", date: "2027-06-01", label: "Monthly budget begins.", value: "", note: "" },
+  ],
 };

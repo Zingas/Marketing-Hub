@@ -23,7 +23,7 @@ export const getViewer = cache(async function getViewer(): Promise<Viewer | null
   const session = await auth();
   const email = session?.user?.email;
   if (!email) return null;
-  const viewer = resolveAccess(email, (await getSettings()).users);
+  const viewer = resolveAccess(email, await getSettings());
   if (!viewer) return null;
   return { ...viewer, name: viewer.name || session.user?.name || email.split("@")[0] };
 });
@@ -31,6 +31,12 @@ export const getViewer = cache(async function getViewer(): Promise<Viewer | null
 export async function requireViewer(): Promise<Viewer> {
   const viewer = await getViewer();
   if (!viewer) redirect("/login");
+  return viewer;
+}
+
+export async function requireAdmin(): Promise<Viewer> {
+  const viewer = await requireViewer();
+  if (viewer.role !== "admin") redirect("/");
   return viewer;
 }
 

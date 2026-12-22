@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { CategoryGrid } from "@/components/CategoryGrid";
+import { LocationOverview } from "@/components/LocationOverview";
 import { displayName, formatDate, isPhotographic } from "@/lib/assets";
 import { categories, getIndex, recentAssets } from "@/lib/drive";
+import { findLocation } from "@/lib/locations";
 import { currentMonth, monthLabel } from "@/lib/months";
 import { firstName, requireViewer } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
@@ -11,14 +13,25 @@ function greeting() {
   return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 }
 
-export default async function HomePage() {
+type Props = { searchParams: Promise<{ as?: string }> };
+
+export default async function HomePage({ searchParams }: Props) {
   const viewer = await requireViewer();
-  const [index, settings] = await Promise.all([getIndex(), getSettings()]);
+  const [{ as }, settings] = await Promise.all([searchParams, getSettings()]);
+
+  // People with a location land on that location's page. HQ can look at any location's page with ?as=.
+  const viewAs = viewer.role === "admin" && as ? findLocation(settings, as) : null;
+  const own = findLocation(settings, viewer.location);
+  if (viewAs || own) {
+    return <LocationOverview viewer={viewer} location={(viewAs ?? own)!} settings={settings} viewingAs={Boolean(viewAs && viewAs.name !== own?.name)} />;
+  }
+
+  const index = await getIndex();
   const cats = categories(index);
   const orderLinks = settings.links.filter((l) => /order|shop/i.test(l.section)).slice(0, 2);
   const recent = recentAssets(index, 6);
   const month = currentMonth();
-  const monthScripts = settings.scripts.filter((s) => s.month === month);
+  const monthScripts = settings.scripts.filter((s) => s.month === month && !s.location);
   const quickSearches = ["logo", "door hanger", "pergola", "yard sign"];
 
   return (
@@ -74,12 +87,12 @@ export default async function HomePage() {
             <section className="section" aria-labelledby="film-heading">
               <div className="section-head">
                 <h2 id="film-heading">Film this month</h2>
-                <Link href="/social">Scripts and uploads</Link>
+                <Link href="/videos">Scripts and uploads</Link>
               </div>
               <ul className="film-list">
                 {monthScripts.map((s) => (
                   <li key={s.id}>
-                    <Link href={`/social?month=${month}#${s.id}`}>
+                    <Link href={`/videos?month=${month}#${s.id}`}>
                       {s.title}
                       {s.length ? <span>{s.length}</span> : null}
                     </Link>
