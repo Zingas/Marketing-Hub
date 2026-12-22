@@ -287,6 +287,8 @@ A franchisee without a Google account can make one for their existing email at [
 
 After that, Vercel deploys on its own. A push to the repository's default branch goes live, and a push to any other branch makes a private preview. If the live site ever uses a different branch, change it under **Settings → Environments → Production → Branch Tracking**. To undo a release, open **Deployments** in Vercel and roll back to an earlier one.
 
+If the repository ever moves to another GitHub account, install Vercel's GitHub app there, then disconnect and connect the repository again under **Settings → Git**. That page can show the new name while Vercel is still using the old connection, and then pushes don't deploy.
+
 Once a day, at the time set in `vercel.json`, Vercel calls `/api/cron/social-folders`. It gets the private records sheet ready, writes the monthly report emails at the start of the month, and makes the upload folders.
 
 ### 5. Before locations use the newer pages
