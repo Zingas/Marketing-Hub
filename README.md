@@ -262,7 +262,7 @@ A franchisee without a Google account can make one for their existing email at [
 
 ### 4. Deploy to Vercel
 
-1. At [vercel.com](https://vercel.com), **Add New → Project**, import `zingas-lab/marketing-hub`. The defaults are right for Next.js.
+1. At [vercel.com](https://vercel.com), **Add New → Project**, import `Zingas/Marketing-Hub`. Vercel's GitHub app has to be installed on the Zingas organization first, by one of its owners. The defaults are right for Next.js.
 2. Add the environment variables from `.env.example`:
 
 | Variable | Value |
@@ -284,6 +284,8 @@ A franchisee without a Google account can make one for their existing email at [
 | `HUB_URL` | The hub's address, like `https://hub.zingashome.com`, for links in emails |
 
 3. Deploy. To use your own address, like `hub.zingashome.com`, add it under **Settings → Domains**, then update the redirect URI in step 2.
+
+After that, Vercel deploys on its own. A push to the repository's default branch goes live, and a push to any other branch makes a private preview. If the live site ever uses a different branch, change it under **Settings → Environments → Production → Branch Tracking**. To undo a release, open **Deployments** in Vercel and roll back to an earlier one.
 
 Once a day, at the time set in `vercel.json`, Vercel calls `/api/cron/social-folders`. It gets the private records sheet ready, writes the monthly report emails at the start of the month, and makes the upload folders.
 
