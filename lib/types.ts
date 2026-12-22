@@ -1,3 +1,5 @@
+import type { Role } from "./permissions";
+
 export type AssetKind = "image" | "video" | "pdf" | "design" | "document" | "font" | "other";
 
 export interface Asset {
@@ -18,6 +20,15 @@ export interface Asset {
   thumbnailLink?: string;
   /** Google Docs/Sheets/Slides files are exported to PDF on download. */
   googleNative: boolean;
+  /** HQ's details (see lib/library-view.ts). `fileName` is what it's called in Drive. */
+  fileName?: string;
+  products?: string[];
+  setting?: string;
+  tags?: string[];
+  /** The last day it's in the library. */
+  ends?: string;
+  /** An old wrap: only HQ can download it. */
+  locked?: boolean;
 }
 
 export interface Folder {
@@ -53,6 +64,10 @@ export interface Announcement {
   title: string;
   message: string;
   url?: string;
+  /** Who it's for: "" (everyone), "Pre-launch", "Open", or one location's name. */
+  audience: string;
+  /** Stays the same when the announcement is edited, so reads stay attached. */
+  id: string;
   ref: string;
 }
 
@@ -60,7 +75,7 @@ export interface HubUser {
   email: string;
   name: string;
   location: string;
-  role: "admin" | "franchisee";
+  role: Role;
   /** "Owner" or "Team", shown on the location page. */
   position: string;
 }
@@ -76,6 +91,12 @@ export interface HubLocation {
   launchDate: string;
   territory: string;
   status: LocationStatus;
+  /** Fills in [town] in scripts. */
+  town: string;
+  /** Fills in [neighborhood] in scripts. "" when HQ hasn't set one. */
+  neighborhood: string;
+  /** How many territories the location bought, which sets its marketing minimum. 0 when not known. */
+  territories: number;
 }
 
 /**
@@ -139,6 +160,22 @@ export interface Upload {
   /** Set when someone at HQ has reviewed the clip. */
   review?: "approved" | "reshoot";
   reviewNote?: string;
+  /** Someone on camera, or footage to cut away to. */
+  clip?: ClipKind;
+  /** Set on files from the job photo inbox, which aren't tied to a script. */
+  job?: JobDetails;
+}
+
+export type ClipKind = "talking" | "broll";
+
+/** What a location says about a photo or clip it sends without a script. */
+export interface JobDetails {
+  location: string;
+  product: string;
+  town: string;
+  moment: string;
+  /** Who ticked that the homeowner agreed. */
+  consentBy: string;
 }
 
 /** A file in a location's private documents folder. */
@@ -156,5 +193,5 @@ export interface Viewer {
   email: string;
   name: string;
   location: string;
-  role: "admin" | "franchisee";
+  role: Role;
 }

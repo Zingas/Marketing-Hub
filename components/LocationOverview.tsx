@@ -1,12 +1,20 @@
 import Link from "next/link";
 import { formatBytes, formatDate } from "@/lib/assets";
+import { hasRead, newsFor } from "@/lib/announcements";
 import { daysBetween, formatPlanDate, today } from "@/lib/dates";
 import { docsEnabled, listDocs } from "@/lib/location-files";
 import { locationHref, peopleAt, planFor, scriptsFor } from "@/lib/locations";
 import { currentMonth, monthLabel, nextMonth } from "@/lib/months";
+import { can } from "@/lib/permissions";
+import { withLocation } from "@/lib/place";
+import { getRecordsOrEmpty } from "@/lib/records";
 import { loadClips } from "@/lib/social";
 import type { HubLocation, HubSettings, LocationDoc, PlanItem, Viewer } from "@/lib/types";
 import { uploadsEnabled } from "@/lib/uploads";
+import { FinishedVideos } from "./FinishedVideos";
+import { FundGlance } from "./FundGlance";
+import { News } from "./News";
+import { Notice } from "./Notice";
 
 interface Props {
   viewer: Viewer;
@@ -14,6 +22,8 @@ interface Props {
   settings: HubSettings;
   /** True when someone at HQ is looking at another location's page. */
   viewingAs: boolean;
+  notice?: string;
+  error?: string;
 }
 
 function docHref(doc: LocationDoc, location: string, viewingAs: boolean, inline: boolean) {
@@ -64,8 +74,10 @@ function PhaseBar({ phases, now }: { phases: PlanItem[]; now: string }) {
   );
 }
 
-export async function LocationOverview({ viewer, location, settings, viewingAs }: Props) {
-  const admin = viewer.role === "admin";
+export async function LocationOverview({ viewer, location, settings, viewingAs, notice, error }: Props) {
+  const admin = can(viewer, "hq");
+  const money = can(viewer, "money");
+  const href = (path: string) => (viewingAs ? withLocation(path, location.name) : path);
   const now = today();
   const month = currentMonth();
   const upcoming = nextMonth(month);
@@ -74,8 +86,9 @@ export async function LocationOverview({ viewer, location, settings, viewingAs }
   const people = peopleAt(settings, location.name);
   const nextScripts = scriptsFor(settings, location.name, upcoming);
 
-  const [docs, clips] = await Promise.all([
-    docsEnabled()
+  const [records, docs, clips] = await Promise.all([
+    getRecordsOrEmpty(),
+    money && docsEnabled()
       ? listDocs(location.name).catch((error) => {
           console.error("Location documents unavailable:", error);
           return null;
@@ -98,7 +111,10 @@ export async function LocationOverview({ viewer, location, settings, viewingAs }
   const otherDocs = (docs ?? []).filter((d) => d !== pinned);
   const comingUp = plan.milestones.filter((m) => m.date >= now).slice(0, 4);
   const recentlyDone = comingUp.length ? [] : plan.milestones.slice(-3);
-  const videosHref = viewingAs ? `/videos?location=${encodeURIComponent(location.name)}` : "/videos";
+  const videosHref = href("/videos");
+  const news = newsFor(settings, location).slice(0, 3);
+  const ready = records.videos.filter((v) => v.location.toLowerCase() === location.name.toLowerCase() && v.stage === "Ready" && v.file);
+  const requests = records.requests.filter((r) => r.location.toLowerCase() === location.name.toLowerCase() && r.status !== "Done" && r.status !== "Declined");
 
   return (
     <div className="wrap overview">
@@ -109,6 +125,8 @@ export async function LocationOverview({ viewer, location, settings, viewingAs }
         </p>
       )}
 
+      <Notice notice={notice} error={error} />
+
       <header className="overview-head">
         <div>
           <p className="overview-eyebrow">
@@ -116,7 +134,7 @@ export async function LocationOverview({ viewer, location, settings, viewingAs }
             {location.territory ? ` · ${location.territory}` : ""}
           </p>
           <h1>Hi, Zinga&rsquo;s of {name}.</h1>
-          <p className="overview-lede">Your marketing plan, this month&rsquo;s videos, and everything HQ has made for your territory.</p>
+          <p className="overview-lede">{money ? "Your marketing plan, this month" : "This month"}&rsquo;s videos, and everything HQ has made for your territory.</p>
         </div>
         {launchIn !== null && (
           <div className="launch-tile">
@@ -142,7 +160,7 @@ export async function LocationOverview({ viewer, location, settings, viewingAs }
         )}
       </header>
 
-      {plan.stats.length > 0 && (
+      {money && plan.stats.length > 0 && (
         <ul className="stat-row">
           {plan.stats.slice(0, 4).map((s) => (
             <li key={s.label}>
@@ -156,6 +174,14 @@ export async function LocationOverview({ viewer, location, settings, viewingAs }
 
       <div className="overview-grid">
         <div className="overview-main">
+          {ready.length > 0 && (
+            <section className="ov-card" aria-labelledby="ready-heading">
+              <h2 id="ready-heading">Ready to post</h2>
+              <FinishedVideos videos={ready} back="/" canPost={!viewingAs && can(viewer, "work")} />
+            </section>
+          )}
+
+          {money && (
           <section className="ov-card plan-card" aria-labelledby="plan-heading">
             <h2 id="plan-heading">Your marketing plan</h2>
             {docs === null ? (
@@ -209,6 +235,9 @@ export async function LocationOverview({ viewer, location, settings, viewingAs }
               </p>
             )}
           </section>
+          )}
+
+          {money && <FundGlance location={location} records={records} href={href("/fund")} />}
 
           <section className="ov-card" aria-labelledby="videos-heading">
             <div className="section-head">
@@ -288,7 +317,7 @@ export async function LocationOverview({ viewer, location, settings, viewingAs }
                     </span>
                     <span>
                       <strong>{p.name || p.email}</strong>
-                      <span className="muted">{p.position || (p.role === "admin" ? "HQ" : "Team")}</span>
+                      <span className="muted">{p.position || (can(p, "allLocations") ? "HQ" : "Team")}</span>
                     </span>
                   </li>
                 ))}
@@ -297,25 +326,23 @@ export async function LocationOverview({ viewer, location, settings, viewingAs }
             </section>
           )}
 
-          {settings.announcements.length > 0 && (
-            <section className="aside-block" aria-labelledby="news-heading">
-              <h2 id="news-heading">From the marketing team</h2>
-              <ul className="news">
-                {settings.announcements.slice(0, 3).map((a) => (
-                  <li key={`${a.date}-${a.title}`}>
-                    {a.date && !Number.isNaN(Date.parse(a.date)) ? <time dateTime={a.date}>{formatDate(`${a.date}T12:00:00`)}</time> : null}
-                    <h3>{a.title}</h3>
-                    <p>{a.message}</p>
-                    {a.url ? (
-                      <a href={a.url} target="_blank" rel="noreferrer">
-                        Read more
-                      </a>
-                    ) : null}
+          <News items={news} read={news.filter((a) => hasRead(records.reads, a.id, viewer)).map((a) => a.id)} canMark={!viewingAs && !can(viewer, "allLocations")} />
+
+          <section className="aside-block" aria-labelledby="asks-heading">
+            <h2 id="asks-heading">Your requests</h2>
+            {requests.length > 0 ? (
+              <ul className="plain-list">
+                {requests.slice(0, 4).map((r) => (
+                  <li key={r.id}>
+                    {r.title} <span className="pill">{r.status}</span>
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
+            ) : (
+              <p className="muted small">Need a wrap, a sign, an ad or a design? Ask and HQ picks it up.</p>
+            )}
+            <Link href={href("/requests")}>{requests.length ? "See all requests" : "Make a request"}</Link>
+          </section>
         </aside>
       </div>
     </div>

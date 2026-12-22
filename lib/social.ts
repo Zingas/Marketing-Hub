@@ -1,9 +1,10 @@
 import "server-only";
 import { activeLocations, emailsAt, findLocation, scriptsFor } from "./locations";
-import { isMonth } from "./months";
+import { currentMonth, isMonth } from "./months";
+import { can } from "./permissions";
 import { getSettings } from "./settings";
 import type { HubSettings, Script, Upload, Viewer } from "./types";
-import { ensureFolders, listUploads, type UploadFolders } from "./uploads";
+import { ensureFolders, isPrivatePath, jobsFolder, listUploads, safeName, type StoredClip, type UploadFolders } from "./uploads";
 
 export { emailsAt };
 
@@ -13,11 +14,11 @@ export function locationsOf(settings: HubSettings): string[] {
 }
 
 /**
- * Which location's videos this person is working with. Franchisees always get their own;
- * admins can pick any location.
+ * Which location this person is working with. People at a location always get their own;
+ * HQ can pick any location.
  */
 export function pickLocation(viewer: Viewer, settings: HubSettings, requested?: string | null): string | null {
-  if (viewer.role === "admin") {
+  if (can(viewer, "allLocations")) {
     const found = findLocation(settings, requested);
     if (found) return found.name;
     return viewer.location || locationsOf(settings)[0] || null;
@@ -26,6 +27,22 @@ export function pickLocation(viewer: Viewer, settings: HubSettings, requested?: 
 }
 
 type Target = { ok: true; script: Script; location: string; folderId: string } | { ok: false; status: number; message: string };
+
+/** Whether someone may watch an uploaded clip: HQ, the location it came from, and editors once it's approved. */
+export function mayWatch(viewer: Viewer, clip: StoredClip): boolean {
+  if (isPrivatePath(clip.path)) return false;
+  if (can(viewer, "review")) return true;
+  if (can(viewer, "hub")) return Boolean(viewer.location) && safeName(viewer.location).toLowerCase() === clip.path[0].toLowerCase();
+  return can(viewer, "editing") && clip.review === "approved";
+}
+
+/** This month's job photo folder for the person's location. */
+export async function resolveJobs(viewer: Viewer, wanted?: string | null): Promise<{ ok: true; location: string; folderId: string } | { ok: false; status: number; message: string }> {
+  const settings = await getSettings();
+  const location = pickLocation(viewer, settings, wanted);
+  if (!location) return { ok: false, status: 403, message: "Your account isn't linked to a location yet. Ask the marketing team to add you to your location." };
+  return { ok: true, location, folderId: await jobsFolder(location, currentMonth(), emailsAt(settings, location)) };
+}
 
 /** Resolves an upload request to a script folder the person is allowed to use. */
 export async function resolveTarget(viewer: Viewer, input: { month?: string | null; script?: string | null; location?: string | null }): Promise<Target> {

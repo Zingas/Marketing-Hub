@@ -6,30 +6,58 @@ Files live in **Google Drive**. The hub reads a single Drive folder and shows it
 
 ## What's in it
 
-| Page | What franchisees do there |
-|---|---|
-| **Overview** (home) | Their own location page: "Hi, Zinga's of Vero Beach." Their year-one marketing plan, launch countdown, plan numbers and milestones, this month's videos, and who has access |
-| **Videos** | Read the video scripts HQ wrote for their location, month by month, and upload clips under each script. Next month's scripts show up as soon as they're posted, marked New |
-| **Library** | Browse the Drive folder by category, preview files, download them |
-| **Search** | Find files by name, product or folder, filtered by type (images, videos, PDFs, design files, documents) |
-| **Brand** | Logo do's and don'ts, logo downloads, colors with copyable HEX/RGB/CMYK, type, voice |
-| **Order & shop** | Every link HQ has added: print store, merch store, vendors, design requests |
-
-Pages are reached from a left sidebar. Library and Brand expand to show their folders and sections, and Videos expands to show its months. On a phone the sidebar folds into a Menu button.
-
-HQ (admins) also get:
+### For a location
 
 | Page | What it's for |
 |---|---|
-| **Scripts** | Write the month's video scripts for every location, or only the ones you pick, with a live preview. Save drafts, publish, reorder, duplicate, or copy a whole month forward |
-| **Locations** | Every location with its status, launch date, people, documents and scripts. Add a location here |
-| **A location's page** | Add or remove the people (emails) who can see it, edit the plan numbers, milestones and phases, upload the year-one plan and other documents, see its scripts, edit the display name and launch date, view the page as they see it, archive it |
-| **Video reviews** | Every location's clips for a month, script by script. Play them, approve them or ask for a reshoot with a note. The location sees the review under the clip |
-| **People** | Everyone who can sign in. Add or remove HQ admins and franchisees |
-| **Announcements** | The news on every location's page |
+| **Overview** (home) | "Hi, Zinga's of Vero Beach." The year-one plan, launch countdown, plan numbers, milestones, this month's videos, news and who has access |
+| **Videos** | The scripts HQ wrote for the location, with the town and neighborhood filled in. A filming screen scrolls the script in large type. Uploads are marked talking head or B-roll and checked for sideways video, quiet sound and wrong length first. Play back clips, read HQ's note, then copy the caption and press **Posted it** when the finished video comes back |
+| **Job photos** | Photos and clips without a script, tagged by product, town and before or after. Showing a home needs a tick that the homeowner said yes |
+| **Requests** | Ask for a wrap, sign, local ad, design or print order. Each request shows its status and who has it |
+| **Calendar** | Filming, campaigns, home shows and print deadlines in one place |
+| **Referral partners** | The territory's builders, designers and landscapers, with call notes and next steps |
+| **Go-to-market fund** | Every sponsorship and local option the location has looked at, with costs. Tick the ones you choose and the page adds them up against the franchise minimum |
+| **Spend against plan** | Planned and actual spend by month, checked against the minimum |
+| **Scorecard** | Leads, appointments, cost per appointment and sales by week, next to the goal |
+| **Monthly report** | One page to read or print: spend, leads, videos posted, what's next |
+| **Shared marketing fund** | The fund's balance, what it paid for and each location's share |
+| **Ask the hub** | Ask in plain words. Answers come from the plan, scripts, brand guide and other hub pages, with the source shown |
+| **Library** | The Drive folder by category, with the location's own logo, wrap, sign and card files on a shelf above it |
+| **Search**, **Saved files** | Find files by name, product, setting or type. Save files to a list and download them as one zip |
+| **Brand** | Logo do's and don'ts, logo downloads, colors with copyable HEX/RGB/CMYK, type, voice |
+| **Vehicle wrap** | The one approved wrap, with its sign-off date. Older versions lock |
+| **What works** | The best videos and offers from every location |
+| **Vendors**, **Order & shop** | Approved vendors with price notes and what to send them, and every store link HQ has added |
+
+### For HQ
+
+| Page | What it's for |
+|---|---|
+| **Video reviews** | Every location's clips for a month, script by script. Approve them or ask for a reshoot with a note |
+| **Editing board** | Approved clips move from Approved to Editing, Ready and Posted. Each video has an owner, a due date and a caption |
+| **Emails** | Every email the hub has written, waiting for someone to press Send |
+| **Scripts** | Write the month's scripts for every location or only some. Drafts, reorder, duplicate, copy a month forward |
+| **Announcements** | News for everyone, for locations that haven't launched, or for one location, with who has read it |
+| **Locations** | Each location's status, launch date, territories, town, people, plan, documents and scripts |
+| **People** | Everyone who can sign in and their role, plus requests for access |
+| **Library names and tags** | Rename files, tag product and setting, and set an end date. Check AI's suggestions |
+| **Franchise minimums** | What the franchise agreement says each location has to spend |
 | **Links** | The stores, vendors and forms on Order & shop |
 
-A person without a location (like most of HQ) gets the general home page instead of a location overview.
+Pages are reached from a left sidebar, which folds into a Menu button on a phone. A person without a location (like most of HQ) gets a general home page, and picks a location on the pages that need one.
+
+### Roles
+
+| Role | What they can do |
+|---|---|
+| **HQ admin** | Everything, for every location |
+| **HQ reviewer** | Reviews clips, runs the editing board and answers requests for every location. No budgets, people or settings |
+| **Video editor** | Only the editing board: approved clips from every location, and a place to upload finished videos. For an agency or freelancer |
+| **Franchise owner** | Everything for their own location, including the budget |
+| **Location manager** | Films, uploads, sends requests and keeps partners for one location. Can't see the budget, results or plan documents |
+| **Read-only** | Can look at one location, including the budget, but can't change anything |
+
+What each role may do is set in one file, `lib/permissions.ts`.
 
 Previews: images show full size, videos play in the page, PDFs open in a viewer. Google Docs, Sheets and Slides download as PDF. Franchisees never need their own Drive access, because every file streams through the hub.
 
@@ -43,7 +71,13 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. With no credentials set, the hub runs on sample content that mirrors the real folder layout, so you can click around before anything is connected.
+Open http://localhost:3000. With no credentials set, the hub runs on sample content that mirrors the real folder layout, so you can click around before anything is connected. A switcher at the top shows the hub as each role. Changes last until the server restarts.
+
+```bash
+npm test
+```
+
+The tests cover the fund and minimum math, clip checks, scorecard, library filters, Ask the hub's sources, and saving to Google Sheets (against a stand-in for Google in `tests/fake-google.ts`).
 
 ## How content works
 
@@ -88,23 +122,45 @@ All of this is under **HQ** in the sidebar. HQ sees a change right away. Locatio
 - **Drafts** are only visible to HQ. Publish them one at a time, or the whole month at once.
 - In the script, each line shows as its own paragraph. In the filming notes, each line becomes a bullet.
 - You can change a title at any time; clips already uploaded stay with the script. Once a script has clips you can't move it to another month, because clips are filed by month. Duplicate it instead.
+- **Blanks.** Type `[town]` or `[neighborhood]` in a script and each location sees its own. HQ sets both on the location's page. Without a neighborhood on file, the script says [your neighborhood]. Anything else in square brackets is left for the person filming.
 - **Copy to another month** makes drafts, for the same locations or for one you pick.
 - Deleting a script leaves its clips in Google Drive.
 
 **People**
-- **HQ admin** gets every HQ page and every location, plus an *Open in Drive* button on previews. **Franchisee** sees only their own location. Whoever reviews videos needs to be an admin.
+- Pick a role for each person (see [Roles](#roles)). Everyone but HQ and editors belongs to one location and sees only that one.
+- Someone who isn't on the list can ask for access from the sign-in page. Their request waits at the top of the People page.
 - Anyone at a domain in `HUB_ALLOWED_DOMAINS` can sign in to the general pages without being listed.
 - People in `HUB_ADMIN_EMAILS` are always admins and can only be changed in Vercel. You can't remove yourself or take away your own admin access.
+
+**Announcements** go to everyone, to locations that haven't launched yet, or to one location. HQ sees who has marked each one read.
 
 **A location's plan**: numbers are the tiles at the top (up to four), milestones list under "Coming up", and phases make the year-one bar. Each phase runs until the next one starts; the last one only marks where the bar ends.
 
 **Status** is `Pre-launch`, `Open` or `Archived`. Archived locks the location's people out (HQ keeps access). Nothing is deleted.
+
+### Go-to-market fund and franchise minimums
+
+- HQ enters the minimums once, for a single territory, on **Franchise minimums**. Each one covers a stretch of months counted from launch: the launch month is 1 and the month before is 0. A minimum can be for the whole stretch or for each month, and can be split into paid media and local marketing.
+- The page also holds what a second territory, and each one after that, adds to the minimum. The hub works out each location's own number from its launch date and territories, so both need to be set on the location's page.
+- If a minimum is also a percent of net revenue, the larger of the two counts. The location or HQ types each month's net revenue on **Spend against plan**, and only months with a figure use the percent. The percent isn't reduced for extra territories.
+- On **Go-to-market fund**, a location lists each option with its cost, one time or every month. Only ticked options count. HQ can mark an option as not counting toward the minimum, with a note that says why.
+- **Spend against plan** adds paid media and what was really spent, by month.
+- The numbers on these pages are HQ's working figures. The signed franchise agreement decides what a location owes. This repo has only made-up sample figures, so keep the real ones out of it.
 
 ### Where it's stored
 
 The hub keeps these records in a Google Sheet called **_Hub Settings**, inside the Marketing Hub folder. You never need to open it. It's there so there's no database to run, and so you have a copy with version history (*File → Version history* undoes a mistake). The hub makes any tab or column it needs. The tabs and their columns are listed in `lib/tabs.ts`.
 
 If you do edit the sheet by hand, keep the tab names and column order. Don't change a script's **Folder** value or a location's name, because they name the folders in Drive.
+
+### Private records
+
+Budgets, spend, scorecards, partners, requests, emails, access requests, file tags and the rest are kept in a second sheet, away from the library folder. The hub makes it the first time it's needed: a sheet called **_Hub Records** in the uploads Shared Drive. Its tabs are listed in `lib/tables.ts`.
+
+- It needs `HUB_UPLOADS_FOLDER_ID`. To use a sheet of your own, share it with the service account as Editor and set `HUB_RECORDS_SHEET_ID`.
+- The hub won't read or save to it if it's shared with anyone who has the link, or with the whole company. If that happens, the pages that need it say so.
+- Franchisees never open the sheet. The hub shows each person only their own location's records.
+- A removed record leaves an empty row marked "Removed". That's on purpose, so two people saving at once can't change each other's rows. Don't sort the sheet or delete rows while people are using the hub.
 
 ### Video uploads and reviews
 
@@ -122,7 +178,11 @@ Franchisee Uploads (Shared Drive)/
 - Each location folder is shared with that location's people (edit access, no email), so it appears under **Shared with me** in their Google Drive. They can add files from the Drive app too, and those show up in the hub. Set `HUB_SHARE_UPLOAD_FOLDERS=0` to turn sharing off.
 - Franchisees can remove their own uploads, which moves them to the Drive trash.
 - Admins get a location picker to see, or upload for, any location.
-- **Reviews.** On **Video reviews**, HQ approves each clip or asks for a reshoot with a short note (up to 100 characters). The review is saved on the file in Drive and shows under the clip on the location's Videos page, and each script shows To film, Uploaded, Approved or Reshoot requested. Nobody is emailed.
+- **Talking head or B-roll.** One tap on upload says which it is, and it can be changed later. It's saved on the file in Drive.
+- **Checks.** Before a video uploads, the browser looks for sideways video, very quiet sound and a length far from the script's. The owner can fix it or upload anyway. A file the browser can't open is uploaded without the checks.
+- **Reviews.** On **Video reviews**, HQ approves each clip or asks for a reshoot with a short note (up to 100 characters). The location sees the note beside the clip, and the hub writes an email to the owner (see [Email](#email)).
+- **Editing.** A script's first approved clip puts it on the **Editing board**. Editors download the approved clips and upload the finished video, which goes in a `_Finished videos` folder. When it's marked Ready, it shows on the location's Videos page with its caption.
+- **Job photos** go in a `Job photos and B-roll` folder inside the location's folder, by month.
 
 ### Location documents
 
@@ -140,6 +200,35 @@ Franchisee Uploads (Shared Drive)/
 - Franchisees open documents through the hub, which checks they belong to that location. Google Docs, Sheets and Slides open as PDF.
 - You can also drop files straight into the folder in Drive. To keep the documents somewhere else, set `HUB_LOCATION_DOCS_FOLDER_ID` to a folder the service account can edit. Don't put it inside the Marketing Hub folder, or the files would show in everyone's library.
 - The uploads go into a **Shared Drive**, not a regular folder, because the hub's service account has no Drive storage of its own and can't own files in someone's My Drive. Files in a Shared Drive belong to Zinga's.
+
+### Library names, tags and end dates
+
+- **Library names and tags** changes what people see in the hub: a file's name, products, setting and end date. The file in Drive keeps its own name.
+- A file past its end date leaves the library, search, saved lists and zips on its own. It stays in Drive, and HQ can still see it on the names and tags page.
+- A location's **shelf** (its own logo, wrap, sign and card files) is filled on that location's page. Only that location and HQ see it. They live in a `_Location shelf` folder in the uploads Shared Drive.
+- **Vehicle wrap** always shows the wrap HQ signed off last. The files from older sign-offs lock, so only HQ can download them.
+- Zips are limited to 1 GB.
+
+### Email
+
+The hub writes three kinds of email: new scripts, reshoots, and monthly reports. **Nothing goes out until HQ presses Send** on the Emails page, where each one can be read and changed first. HQ can also let a kind of email send itself, one kind at a time. That's off to start with.
+
+Sending uses SendGrid. Until it's set up, emails only collect on the page.
+
+1. In SendGrid, verify the address or domain the emails come from.
+2. Make an API key that has only **Mail Send** access.
+3. In Vercel, set `SENDGRID_API_KEY` and `HUB_EMAIL_FROM`, and `HUB_EMAIL_REPLY_TO` if replies should go somewhere else. Set `HUB_URL` to the hub's address so the links in emails are right.
+
+Report emails for last month are written at the start of each month, for locations that are Open.
+
+### AI
+
+Two pages can use Claude, through the Claude API:
+
+- **Ask the hub** answers from the hub's own pages and the location's pinned plan, and shows its sources. It only gets what the person asking is allowed to see. Without AI, it finds matching passages by keyword instead.
+- **Library names and tags** can suggest a name, products and setting for photos and videos, a few at a time. HQ approves each one before anything changes.
+
+To turn them on, make an API key in the [Claude Console](https://platform.claude.com/) and set `ANTHROPIC_API_KEY` and `HUB_AI_MODEL` (a model ID from [the list of models](https://platform.claude.com/docs/en/about-claude/models/overview)) in Vercel. Both are needed. Use is billed to that Console account. Questions, the hub text they're answered from, and the pictures being tagged are sent to the API. If the model declines a question, the API tries another Claude model before giving up.
 
 ## Setup
 
@@ -189,42 +278,55 @@ A franchisee without a Google account can make one for their existing email at [
 | `HUB_UPLOADS_FOLDER_ID` | The Shared Drive's ID from step 3 |
 | `CRON_SECRET` | Any long random string. Vercel sends it with the daily folder job so nobody else can trigger it |
 | `HUB_LOCATION_DOCS_FOLDER_ID` | Optional. Where location documents go, if not `_Location documents` in the Shared Drive |
+| `HUB_RECORDS_SHEET_ID` | Optional. A sheet of your own for [private records](#private-records) |
+| `SENDGRID_API_KEY`, `HUB_EMAIL_FROM`, `HUB_EMAIL_REPLY_TO` | Optional. For [email](#email) |
+| `ANTHROPIC_API_KEY`, `HUB_AI_MODEL` | Optional. For [AI](#ai) |
+| `HUB_URL` | The hub's address, like `https://hub.zingashome.com`, for links in emails |
 
 3. Deploy. To use your own address, like `hub.zingashome.com`, add it under **Settings → Domains**, then update the redirect URI in step 2.
+
+Once a day, at the time set in `vercel.json`, Vercel calls `/api/cron/social-folders`. It gets the private records sheet ready, writes the monthly report emails at the start of the month, and makes the upload folders.
+
+### 5. Before locations use the newer pages
+
+1. On each location's page, set the launch date, number of territories, town and neighborhood.
+2. On **Franchise minimums**, enter the figures from the franchise agreement.
+3. On **Vehicle wrap**, sign off the current wrap.
+4. Give reviewers, editors, managers and read-only people their roles **after** this version is live. An older version doesn't know these roles and treats them as franchisees.
 
 ## Project layout
 
 ```
-app/(hub)/            signed-in pages: home (location overview), videos, library, search, brand, shop
-app/(hub)/admin/      HQ pages: scripts, locations, video reviews, people, announcements, links
-app/login/            sign-in page
-app/api/files/[id]/   thumbnail and download streaming from Drive
-lib/drive.ts          reads the Drive folder tree into a cached index; search
-lib/tabs.ts           the tabs and columns of the settings sheet
-lib/settings.ts       reads the settings sheet
-lib/uploads.ts        video upload folders, resumable uploads to Drive, reviews
-lib/locations.ts      locations, their people, plan rows and scripts
-lib/location-files.ts each location's private documents
-lib/sheet-write.ts    saves to the settings sheet
-lib/script-admin.ts   the rules for saving scripts (also user-admin, content-admin, location-admin)
-lib/demo-sheet.ts     in-memory stand-in for the sheet in demo mode
-components/Sidebar.tsx       left navigation
-components/LocationOverview.tsx   "Hi, Zinga's of …" page
-components/UploadPanel.tsx   multi-file chunked uploader
+app/(hub)/            signed-in pages, one folder each. actions.ts beside a page saves its forms
+app/(hub)/admin/      HQ's pages
+app/login/            sign-in page, and asking for access
+app/api/files/        thumbnails and downloads streamed from Drive
+app/api/social/       clip uploads, playback and job photos
+app/api/videos/       finished videos
+app/api/cron/         the daily job
+components/           what the pages are built from
+lib/permissions.ts    the roles and what each may do
 lib/session.ts        who's signed in, and whether they're still allowed
-lib/demo.ts           sample content for local previews
+lib/place.ts          which location a page or a save is for
+lib/drive.ts          reads the Drive folder tree into a cached index
+lib/library.ts        the library as one person sees it: names, tags, end dates, locks
+lib/tabs.ts           the tabs of the settings sheet; settings.ts reads them
+lib/tables.ts         the tabs of the private records sheet; records.ts reads and saves them
+lib/sheet-write.ts    saves to both sheets
+lib/fund.ts           the go-to-market fund and franchise minimum math
+lib/uploads.ts        upload folders, resumable uploads to Drive, reviews
+lib/videos.ts         the editing board and finished videos
+lib/outbox.ts         emails waiting to be sent; mailer.ts sends them
+lib/ai.ts             calls to the Claude API; ask.ts and suggest.ts use it
+lib/demo*.ts          sample content for local previews
+tests/                npm test
 auth.ts               Google sign-in (Auth.js)
 ```
 
-Built with Next.js 15, Auth.js and the Google Drive and Sheets APIs. There's no database.
+Built with Next.js 15, Auth.js, the Google Drive and Sheets APIs, SendGrid and the Claude API. There's no database.
 
 ## What's next
 
-The hub is built to grow into the rest of the plan:
-
-- **Localized templates.** Franchisees fill in their phone number and territory, and the hub produces a print-ready PDF (Canva brand templates, or the Adobe connector).
-- **Campaign kits and a marketing calendar.** A Campaigns page for HQ, each campaign pointing to a Drive folder.
-- **Photo submissions.** Techs upload job photos from the field into an `_Inbox` folder for approval.
-- **Usage tracking.** Log downloads to a sheet to see which assets get used and by which territories.
-- **Territory dashboards.** Leads, calls and reviews per location, from Improveit 360 and Google Business Profile.
-- **Zip download** of a whole folder.
+- **Localized templates.** Franchisees fill in their phone number and territory, and the hub produces a print-ready PDF.
+- **Scorecard numbers that fill themselves in**, from the CRM and call tracking. Today they're typed or pasted.
+- **Usage tracking**, to see which files get used and by which locations.

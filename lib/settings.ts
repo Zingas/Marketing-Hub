@@ -3,6 +3,8 @@ import { config, isDemo } from "./config";
 import { parseDate } from "./dates";
 import { demoTab } from "./demo-sheet";
 import { googleJson } from "./google";
+import { slugify } from "./months";
+import { parseRole } from "./permissions";
 import { parseScripts } from "./scripts-parse";
 import { rowRef, TABS, type Tab, type TabKey } from "./tabs";
 import type { Announcement, HubLink, HubLocation, HubSettings, HubUser, LocationStatus, PlanItem } from "./types";
@@ -25,7 +27,7 @@ export function parseUsers(rows: Rows): HubUser[] {
       email: email.toLowerCase(),
       name: name ?? "",
       location: location ?? "",
-      role: role?.toLowerCase() === "admin" ? "admin" : "franchisee",
+      role: parseRole(role),
       position: /owner/i.test(position ?? "") ? "Owner" : position ? "Team" : "",
     }));
 }
@@ -33,13 +35,28 @@ export function parseUsers(rows: Rows): HubUser[] {
 export function parseLocations(rows: Rows): HubLocation[] {
   return rows
     .filter((r) => r[0])
-    .map<HubLocation>(([name, displayName, launchDate, territory, status]) => ({
+    .map<HubLocation>(([name, displayName, launchDate, territory, status, town, neighborhood, territories]) => ({
       name,
       displayName: displayName || name,
       launchDate: parseDate(launchDate),
       territory: territory ?? "",
       status: parseStatus(status),
+      town: town || townOf(name),
+      neighborhood: neighborhood ?? "",
+      territories: territoryCount(territories || territory),
     }));
+}
+
+/** "Vero Beach, FL" → "Vero Beach" */
+export function townOf(name: string): string {
+  return name.split(",")[0].trim();
+}
+
+/** Reads "2" or "2 territories · 18 ZIPs". 0 when there's no count. */
+export function territoryCount(raw: string | undefined): number {
+  const text = (raw ?? "").trim();
+  const n = Number(text.match(/^\d+$/)?.[0] ?? text.match(/(\d+)\s+territor/i)?.[1] ?? 0);
+  return n > 0 && n <= 50 ? n : 0;
 }
 
 export function parsePlan(rows: Rows): PlanItem[] {
@@ -72,8 +89,17 @@ export function parseAnnouncements(rows: Rows): Announcement[] {
   return rows
     .filter((r) => r[1])
     .map<Announcement>((row) => {
-      const [date, title, message, url] = row;
-      return { date: parseDate(date), title, message: message ?? "", url: url || undefined, ref: rowRef(TABS.announcements, row) };
+      const [date, title, message, url, audience, id] = row;
+      return {
+        date: parseDate(date),
+        title,
+        message: message ?? "",
+        url: url || undefined,
+        audience: audience ?? "",
+        // Announcements from before ids existed are known by their date and title.
+        id: id || `${parseDate(date)}-${slugify(title)}`,
+        ref: rowRef(TABS.announcements, row),
+      };
     })
     .sort((a, b) => b.date.localeCompare(a.date));
 }
@@ -93,14 +119,15 @@ function parseAll(rows: Record<TabKey, Rows>): HubSettings {
 
 const KEYS = Object.keys(TABS) as TabKey[];
 const TITLES_MS = 60_000;
-let titles: { at: number; names: Set<string> } | null = null;
+let titles: { at: number; names: Map<string, number> } | null = null;
 
-async function tabTitles(): Promise<Set<string>> {
+/** The tabs that exist, with how many columns each has. */
+async function tabTitles(): Promise<Map<string, number>> {
   if (titles && Date.now() - titles.at < TITLES_MS) return titles.names;
-  const meta = await googleJson<{ sheets: { properties: { title: string } }[] }>(
-    `https://sheets.googleapis.com/v4/spreadsheets/${config.settingsSheetId}?fields=sheets.properties.title`,
+  const meta = await googleJson<{ sheets: { properties: { title: string; gridProperties: { columnCount: number } } }[] }>(
+    `https://sheets.googleapis.com/v4/spreadsheets/${config.settingsSheetId}?fields=sheets.properties(title,gridProperties.columnCount)`,
   );
-  titles = { at: Date.now(), names: new Set(meta.sheets.map((s) => s.properties.title)) };
+  titles = { at: Date.now(), names: new Map(meta.sheets.map((s) => [s.properties.title, s.properties.gridProperties.columnCount])) };
   return titles.names;
 }
 
@@ -117,7 +144,8 @@ async function load(): Promise<HubSettings> {
   const params = new URLSearchParams();
   for (const k of present) {
     const tab: Tab = TABS[k];
-    params.append("ranges", `'${tab.title}'!A2:${String.fromCharCode(64 + tab.headers.length)}`);
+    // Google refuses a range wider than the tab, and older tabs may not have the newest columns yet.
+    params.append("ranges", `'${tab.title}'!A2:${String.fromCharCode(64 + Math.min(tab.headers.length, names.get(tab.title)!))}`);
   }
   const data = await googleJson<{ valueRanges: { values?: Rows }[] }>(
     `https://sheets.googleapis.com/v4/spreadsheets/${config.settingsSheetId}/values:batchGet?${params}`,

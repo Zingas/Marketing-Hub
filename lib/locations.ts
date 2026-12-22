@@ -1,4 +1,6 @@
 import { currentMonth } from "./months";
+import { can } from "./permissions";
+import { fillScript } from "./script-fill";
 import type { HubLocation, HubSettings, HubUser, PlanItem, Script } from "./types";
 
 // Locations come from the Locations tab, plus any location a person is linked to that
@@ -8,7 +10,7 @@ export function allLocations(settings: HubSettings): HubLocation[] {
   const byKey = new Map(settings.locations.map((l) => [l.name.toLowerCase(), l]));
   for (const u of settings.users) {
     if (u.location && !byKey.has(u.location.toLowerCase())) {
-      byKey.set(u.location.toLowerCase(), { name: u.location, displayName: u.location, launchDate: "", territory: "", status: "Pre-launch" });
+      byKey.set(u.location.toLowerCase(), { name: u.location, displayName: u.location, launchDate: "", territory: "", status: "Pre-launch", town: u.location.split(",")[0].trim(), neighborhood: "", territories: 0 });
     }
   }
   return [...byKey.values()].sort((a, b) => a.displayName.localeCompare(b.displayName));
@@ -40,6 +42,20 @@ export function emailsAt(settings: HubSettings, name: string): string[] {
   return peopleAt(settings, name).map((u) => u.email);
 }
 
+/** Who hears about work to do at a location: its owners, or everyone who can upload if no one's marked as the owner. */
+export function ownersAt(settings: HubSettings, name: string): string[] {
+  const workers = workersAt(settings, name);
+  const owners = peopleAt(settings, name).filter((u) => u.position === "Owner" && workers.includes(u.email));
+  return owners.length ? owners.map((u) => u.email) : workers;
+}
+
+/** The location's own people who can film, upload and send requests. */
+export function workersAt(settings: HubSettings, name: string): string[] {
+  return peopleAt(settings, name)
+    .filter((u) => can(u, "work"))
+    .map((u) => u.email);
+}
+
 export function planFor(settings: HubSettings, name: string): { stats: PlanItem[]; milestones: PlanItem[]; phases: PlanItem[] } {
   const key = name.toLowerCase();
   const items = settings.plan.filter((p) => p.location.toLowerCase() === key);
@@ -57,9 +73,11 @@ export function isFor(script: Script, location: string): boolean {
   return !script.locations.length || script.locations.some((l) => l.toLowerCase() === key);
 }
 
-/** Published scripts written for this location (or for every location) in a month. */
+/** Published scripts written for this location (or for every location) in a month, with its town filled in. */
 export function scriptsFor(settings: HubSettings, location: string, month: string): Script[] {
-  return settings.scripts.filter((s) => s.month === month && isFor(s, location));
+  const place = findLocation(settings, location);
+  const scripts = settings.scripts.filter((s) => s.month === month && isFor(s, location));
+  return place ? scripts.map((s) => fillScript(s, place)) : scripts;
 }
 
 /** Every month with scripts for this location, plus the current month, oldest first. */

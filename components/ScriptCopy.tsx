@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CopyButton } from "./CopyButton";
 
 interface Props {
@@ -7,10 +8,12 @@ interface Props {
   script: string;
   notes: string[];
   exampleUrl?: string;
+  /** The filming screen for this script. */
+  filmHref?: string;
 }
 
 /** A script the way a location reads it. Also the live preview in HQ's script editor. */
-export function ScriptCopy({ id, title, length, script, notes, exampleUrl }: Props) {
+export function ScriptCopy({ id, title, length, script, notes, exampleUrl, filmHref }: Props) {
   return (
     <>
       <h2 id={id}>{title}</h2>
@@ -23,6 +26,11 @@ export function ScriptCopy({ id, title, length, script, notes, exampleUrl }: Pro
         </div>
       ) : null}
       <div className="script-actions">
+        {filmHref ? (
+          <Link className="button" href={filmHref}>
+            Read it while you film
+          </Link>
+        ) : null}
         {script ? <CopyButton text={script} label="Copy script" /> : null}
         {exampleUrl ? (
           <a className="button secondary" href={exampleUrl} target="_blank" rel="noreferrer">

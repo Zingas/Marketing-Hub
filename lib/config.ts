@@ -31,6 +31,20 @@ export const config = {
   shareUploadFolders: process.env.HUB_SHARE_UPLOAD_FOLDERS !== "0",
   /** Vercel sends this with scheduled (cron) requests. */
   cronSecret: process.env.CRON_SECRET ?? "",
+  /**
+   * Optional: the private Google Sheet for budgets, partners, requests and emails. By default the
+   * hub makes one called "_Hub Records" in the uploads Shared Drive, which only HQ can open.
+   */
+  recordsSheetId: process.env.HUB_RECORDS_SHEET_ID ?? "",
+  /** Sending email, through SendGrid. Without these, emails wait in the hub and nothing goes out. */
+  emailKey: process.env.SENDGRID_API_KEY ?? "",
+  emailFrom: process.env.HUB_EMAIL_FROM ?? "",
+  emailReplyTo: process.env.HUB_EMAIL_REPLY_TO ?? "",
+  /** Ask the hub and the library suggestions. Both settings are needed. */
+  aiKey: process.env.ANTHROPIC_API_KEY ?? "",
+  aiModel: process.env.HUB_AI_MODEL ?? "",
+  /** The hub's own address, for links in emails. Vercel fills in the second one. */
+  hubUrl: (process.env.HUB_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "")).replace(/\/+$/, ""),
 };
 
 /**

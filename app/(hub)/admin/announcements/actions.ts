@@ -12,8 +12,8 @@ export async function saveAnnouncementAction(form: FormData): Promise<SaveResult
   await requireAdmin();
   const ref = field(form, "ref");
   return save(PAGE, async () => {
-    await saveAnnouncement(ref, { date: field(form, "date"), title: field(form, "title"), message: field(form, "message"), url: field(form, "url") });
-    return ref ? "Saved the announcement." : "Posted. Everyone sees it on their home page within about 5 minutes.";
+    await saveAnnouncement(ref, { date: field(form, "date"), title: field(form, "title"), message: field(form, "message"), url: field(form, "url"), audience: field(form, "audience"), id: field(form, "id") });
+    return ref ? "Saved the announcement." : "Posted. The people it's for see it on their home page within about 5 minutes.";
   });
 }
 

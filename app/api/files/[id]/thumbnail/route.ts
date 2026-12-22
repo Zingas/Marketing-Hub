@@ -1,14 +1,18 @@
 import { isDemo } from "@/lib/config";
 import { demoThumbnail } from "@/lib/demo-thumbnail";
 import { fetchThumbnail, getIndex } from "@/lib/drive";
+import { getLibrary } from "@/lib/library";
+import { can } from "@/lib/permissions";
 import { getViewer } from "@/lib/session";
 
 const SIZES = [400, 800, 1600];
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await getViewer())) return new Response("Sign in to view files.", { status: 401 });
+  const viewer = await getViewer();
+  if (!viewer) return new Response("Sign in to view files.", { status: 401 });
   const { id } = await params;
-  const asset = (await getIndex()).assets[id];
+  // HQ still sees files that have left the library, on the names and tags page.
+  const asset = can(viewer, "hub") ? (can(viewer, "hq") ? await getIndex() : await getLibrary()).assets[id] : null;
   if (!asset) return new Response("Not found", { status: 404 });
 
   const requested = Number(new URL(request.url).searchParams.get("s")) || 400;

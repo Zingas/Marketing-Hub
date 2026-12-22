@@ -1,6 +1,7 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import { resolveAccess } from "@/lib/access";
+import { askLink } from "@/lib/access-requests";
 import { getSettingsFresh } from "@/lib/settings";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -10,7 +11,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     async signIn({ user, profile }) {
       if (!user.email || profile?.email_verified === false) return false;
-      return resolveAccess(user.email, await getSettingsFresh()) !== null;
+      if (resolveAccess(user.email, await getSettingsFresh()) !== null) return true;
+      // Google has confirmed who they are, so they can ask HQ to let them in.
+      return askLink({ email: user.email, name: user.name ?? "" });
     },
   },
 });

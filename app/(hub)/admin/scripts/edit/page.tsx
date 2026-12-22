@@ -32,11 +32,11 @@ export default async function EditScriptPage({ searchParams }: Props) {
   };
   const start = source ?? blank;
   // Archived or renamed locations stay ticked, so saving doesn't silently change who gets the script.
-  const active = activeLocations(settings).map(({ name, displayName }) => ({ name, displayName }));
+  const active = activeLocations(settings).map(({ name, displayName, town, neighborhood }) => ({ name, displayName, town, neighborhood }));
   const others = start.locations.flatMap((l) => {
     if (active.some((a) => a.name.toLowerCase() === l.toLowerCase())) return [];
     const found = findLocation(settings, l);
-    return found ? [{ name: found.name, displayName: `${found.displayName} (archived)` }] : [];
+    return found ? [{ name: found.name, displayName: `${found.displayName} (archived)`, town: found.town, neighborhood: found.neighborhood }] : [];
   });
   const cancelHref = `/admin/scripts?month=${start.month}`;
   const heading = params.ref ? "Edit the script" : params.from ? "Copy a script" : "Write a script";

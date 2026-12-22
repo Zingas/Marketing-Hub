@@ -3,7 +3,10 @@ import { randomUUID } from "node:crypto";
 import { config, isDemo } from "./config";
 import { googleFetch, googleJson } from "./google";
 import { monthFolderName, slugify } from "./months";
-import type { Script, Upload } from "./types";
+import { safeName, scriptFolderName } from "./names";
+import type { ClipKind, JobDetails, Script, Upload } from "./types";
+
+export { safeName, scriptFolderName };
 
 // Franchisee uploads live in a Shared Drive, one folder per location:
 //   <uploads Shared Drive>/<Location>/<2026-11 November>/<Script title>/<files>
@@ -32,17 +35,6 @@ export function driveFolderLink(id: string) {
   return isDemo ? null : `https://drive.google.com/drive/folders/${id}`;
 }
 
-export function safeName(text: string) {
-  return text.replace(/[/\\]/g, "-").replace(/\s+/g, " ").trim().slice(0, 120) || "Untitled";
-}
-
-/** Two scripts with the same title in one month get "(2)" on the second folder. */
-export function scriptFolderName(script: Script) {
-  if (script.folder) return safeName(script.folder);
-  const suffix = script.id.slice(slugify(script.title).length).match(/^-(\d+)$/)?.[1];
-  return safeName(suffix ? `${script.title} (${suffix})` : script.title);
-}
-
 function quote(text: string) {
   return text.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 }
@@ -56,12 +48,33 @@ interface DemoSession {
   mimeType: string;
   received: number;
   uploadedBy: string;
+  extra: Partial<Upload>;
+  chunks: Uint8Array[];
 }
 
-const demo = {
-  files: new Map<string, Upload[]>(),
-  sessions: new Map<string, DemoSession>(),
-};
+/** Demo clips play back if they're small enough to keep in memory. */
+const DEMO_KEEP_BYTES = 40 * 1024 * 1024;
+
+interface DemoDrive {
+  files: Map<string, Upload[]>;
+  sessions: Map<string, DemoSession>;
+  bytes: Map<string, Uint8Array>;
+  /** Folder id → the folders above it, starting under the uploads folder. */
+  paths: Map<string, string[]>;
+}
+
+// On globalThis because Next bundles pages and API routes separately.
+const demoGlobal = globalThis as typeof globalThis & { __hubDemoDrive?: DemoDrive };
+const demo: DemoDrive = (demoGlobal.__hubDemoDrive ??= { files: new Map(), sessions: new Map(), bytes: new Map(), paths: new Map() });
+const DEMO_ROOT = "demo-uploads";
+
+function demoFind(fileId: string): { file: Upload; folderId: string } | null {
+  for (const [folderId, list] of demo.files) {
+    const file = list.find((f) => f.id === fileId);
+    if (file) return { file, folderId };
+  }
+  return null;
+}
 
 // ---- Folders ---------------------------------------------------------------------
 
@@ -75,7 +88,12 @@ export async function folderIn(parentId: string, name: string): Promise<string> 
   if (hit && Date.now() - hit.at < FOLDER_CACHE_MS) return hit.id;
 
   const id = (async () => {
-    if (isDemo) return `demo-${slugify(key)}`;
+    if (isDemo) {
+      // slugify trims long text, so keep the start and the end of the path apart.
+      const id = `${parentId}.${slugify(name)}`;
+      demo.paths.set(id, [...(demo.paths.get(parentId) ?? []), name]);
+      return id;
+    }
     const q = `'${parentId}' in parents and name = '${quote(name)}' and mimeType = '${FOLDER}' and trashed = false`;
     const found = await googleJson<{ files: { id: string }[] }>(
       `${API}?q=${encodeURIComponent(q)}&fields=files(id)&orderBy=createdTime&${ALL_DRIVES}`,
@@ -122,6 +140,13 @@ export async function hasClips(script: Script, locations: string[]): Promise<boo
   return checks.some(Boolean);
 }
 
+/** The folder every upload goes under. */
+export function uploadsRoot(): string {
+  if (isDemo) return DEMO_ROOT;
+  if (!config.uploadsFolderId) throw new Error("HUB_UPLOADS_FOLDER_ID is not set. See README → Video uploads and reviews.");
+  return config.uploadsFolderId;
+}
+
 const sharedAlready = new Set<string>();
 
 /** Gives each person at the location edit access to its folder. Failures are logged, not fatal. */
@@ -156,9 +181,7 @@ export interface UploadFolders {
 
 /** Makes sure the location, month and script folders exist, and that the location's people can open them. */
 export async function ensureFolders(location: string, month: string, scripts: Script[], shareWith: string[]): Promise<UploadFolders> {
-  const root = isDemo ? "demo-uploads" : config.uploadsFolderId;
-  if (!root) throw new Error("HUB_UPLOADS_FOLDER_ID is not set. See README → Video uploads and reviews.");
-
+  const root = uploadsRoot();
   const locationFolderId = await folderIn(root, safeName(location));
   await shareFolder(locationFolderId, shareWith).catch((error) => console.warn("Sharing the upload folder failed:", error));
   const monthFolderId = await folderIn(locationFolderId, monthFolderName(month));
@@ -171,92 +194,222 @@ export async function ensureFolders(location: string, month: string, scripts: Sc
 export async function listUploads(folderId: string): Promise<Upload[]> {
   if (isDemo) return demo.files.get(folderId) ?? [];
   const q = `'${folderId}' in parents and trashed = false and mimeType != '${FOLDER}'`;
-  const data = await googleJson<{
-    files: { id: string; name: string; size?: string; mimeType: string; createdTime: string; appProperties?: Record<string, string> }[];
-  }>(
-    `${API}?q=${encodeURIComponent(q)}&fields=files(id,name,size,mimeType,createdTime,appProperties)&orderBy=createdTime desc&pageSize=200&${ALL_DRIVES}`,
+  const data = await googleJson<{ files: DriveUpload[] }>(
+    `${API}?q=${encodeURIComponent(q)}&fields=files(${UPLOAD_FIELDS})&orderBy=createdTime desc&pageSize=200&${ALL_DRIVES}`,
     {},
     "write",
   );
-  return data.files.map((f) => ({
+  return data.files.map(toUpload);
+}
+
+interface DriveUpload {
+  id: string;
+  name: string;
+  size?: string;
+  mimeType: string;
+  createdTime: string;
+  appProperties?: Record<string, string>;
+}
+
+const UPLOAD_FIELDS = "id,name,size,mimeType,createdTime,appProperties";
+
+function toUpload(f: DriveUpload): Upload {
+  const p = f.appProperties ?? {};
+  return {
     id: f.id,
     name: f.name,
     size: f.size ? Number(f.size) : null,
     mimeType: f.mimeType,
     createdTime: f.createdTime,
-    uploadedBy: f.appProperties?.hubUploader,
-    review: f.appProperties?.hubReview === "approved" || f.appProperties?.hubReview === "reshoot" ? f.appProperties.hubReview : undefined,
-    reviewNote: f.appProperties?.hubReviewNote || undefined,
-  }));
+    uploadedBy: p.hubUploader,
+    review: p.hubReview === "approved" || p.hubReview === "reshoot" ? p.hubReview : undefined,
+    reviewNote: p.hubReviewNote || undefined,
+    clip: p.hubClip === "talking" || p.hubClip === "broll" ? p.hubClip : undefined,
+    job: p.hubJob ? { location: p.hubJob, product: p.hubProduct ?? "", town: p.hubTown ?? "", moment: p.hubMoment ?? "", consentBy: p.hubConsentBy ?? "" } : undefined,
+  };
 }
 
-/** Notes are stored with the file in Drive, which caps each property at about 120 bytes. */
-export const MAX_REVIEW_NOTE = 100;
+// ---- Job photos and B-roll, sent without a script -----------------------------------
 
-/**
- * Records HQ's review of an uploaded clip. Passing null clears it. Only files inside the
- * uploads Shared Drive can be reviewed.
- */
-export async function setReview(fileId: string, review: "approved" | "reshoot" | null, note: string): Promise<boolean> {
-  const trimmed = Buffer.from(note.trim()).subarray(0, MAX_REVIEW_NOTE).toString("utf8").replace(/\uFFFD$/, "");
+const JOBS_FOLDER = "Job photos and B-roll";
+
+/** Where a location's job photos go this month: <Location>/Job photos and B-roll/<2026-12 December>. */
+export async function jobsFolder(location: string, month: string, shareWith: string[]): Promise<string> {
+  const locationFolderId = await folderIn(uploadsRoot(), safeName(location));
+  await shareFolder(locationFolderId, shareWith).catch((error) => console.warn("Sharing the upload folder failed:", error));
+  return folderIn(await folderIn(locationFolderId, JOBS_FOLDER), monthFolderName(month));
+}
+
+/** The newest job photos and clips, from one location or all of them. */
+export async function listJobs(location: string | null): Promise<Upload[]> {
+  const mine = (u: Upload) => u.job && (!location || u.job.location.toLowerCase() === location.toLowerCase());
+  if (isDemo) return [...demo.files.values()].flat().filter(mine).sort((a, b) => b.createdTime.localeCompare(a.createdTime));
+  const where = location ? `appProperties has { key='hubJob' and value='${quote(location)}' }` : "appProperties has { key='hubJobFile' and value='1' }";
+  const files: DriveUpload[] = [];
+  let pageToken = "";
+  do {
+    const page = await googleJson<{ files: DriveUpload[]; nextPageToken?: string }>(
+      `${API}?q=${encodeURIComponent(`${where} and trashed = false`)}&fields=nextPageToken,files(${UPLOAD_FIELDS})&orderBy=createdTime desc&pageSize=200&${ALL_DRIVES}${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`,
+      {},
+      "write",
+    );
+    files.push(...page.files);
+    pageToken = page.nextPageToken ?? "";
+  } while (pageToken && files.length < 1000);
+  return files.map(toUpload).filter(mine);
+}
+
+// ---- One file, and where it is --------------------------------------------------------
+
+export interface StoredClip extends Upload {
+  /** The folders it's in, from the location down: ["Vero Beach, FL", "2026-12 December", "Our favorite install"]. */
+  path: string[];
+  parentId: string;
+}
+
+const pathCache = new Map<string, Promise<string[] | null>>();
+
+/** The names of the folders above a file, starting just under the uploads folder. Null if it isn't in there. */
+async function pathOf(folderId: string, depth = 0): Promise<string[] | null> {
+  if (folderId === uploadsRoot()) return [];
+  if (depth > 8) return null;
+  const hit = pathCache.get(folderId);
+  if (hit) return hit;
+  const path = (async () => {
+    const folder = await googleJson<{ name: string; parents?: string[] }>(`${API}/${encodeURIComponent(folderId)}?fields=name,parents&supportsAllDrives=true`, {}, "write");
+    const above = folder.parents?.[0] ? await pathOf(folder.parents[0], depth + 1) : null;
+    return above && [...above, folder.name];
+  })();
+  pathCache.set(folderId, path);
+  path.catch(() => pathCache.delete(folderId));
+  return path;
+}
+
+/** An uploaded file and the folders it's in, or null if it isn't one of the hub's uploads. */
+export async function findUpload(fileId: string): Promise<StoredClip | null> {
   if (isDemo) {
-    for (const list of demo.files.values()) {
-      const file = list.find((f) => f.id === fileId);
-      if (file) {
-        file.review = review ?? undefined;
-        file.reviewNote = review ? trimmed || undefined : undefined;
-        return true;
-      }
-    }
-    return false;
+    const found = demoFind(fileId);
+    return found && { ...found.file, path: demo.paths.get(found.folderId) ?? [], parentId: found.folderId };
   }
-  if (!(await inUploadsDrive(fileId))) return false;
+  const file = await googleJson<DriveUpload & { parents?: string[]; trashed?: boolean }>(
+    `${API}/${encodeURIComponent(fileId)}?fields=${UPLOAD_FIELDS},parents,trashed&supportsAllDrives=true`,
+    {},
+    "write",
+  ).catch(() => null);
+  const parentId = file?.parents?.[0];
+  if (!file || file.trashed || !parentId) return null;
+  const path = await pathOf(parentId).catch(() => null);
+  return path?.length ? { ...toUpload(file), path, parentId } : null;
+}
+
+/** True for the hub's own folders ("_Location documents" and so on), which have their own rules about who can look. */
+export function isPrivatePath(path: string[]): boolean {
+  return !path.length || path[0].startsWith("_");
+}
+
+async function setProperties(fileId: string, appProperties: Record<string, string | null>): Promise<boolean> {
   const res = await googleFetch(
     `${API}/${encodeURIComponent(fileId)}?supportsAllDrives=true`,
-    {
-      method: "PATCH",
-      headers: JSON_HEADERS,
-      body: JSON.stringify({ appProperties: { hubReview: review, hubReviewNote: review && trimmed ? trimmed : null } }),
-    },
+    { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ appProperties }) },
     "write",
   );
   return res.ok;
 }
 
-async function inUploadsDrive(fileId: string): Promise<{ name: string; mimeType: string } | null> {
-  const file = await googleJson<{ driveId?: string; name: string; mimeType: string }>(
-    `${API}/${encodeURIComponent(fileId)}?fields=driveId,name,mimeType&supportsAllDrives=true`,
-    {},
-    "write",
-  ).catch(() => null);
-  if (!file) return null;
-  // The setting may name the Shared Drive itself or a folder inside it.
-  const root = await googleJson<{ driveId?: string; id: string }>(
-    `${API}/${encodeURIComponent(config.uploadsFolderId)}?fields=id,driveId&supportsAllDrives=true`,
-    {},
-    "write",
-  ).catch(() => null);
-  const driveId = root?.driveId ?? root?.id;
-  return driveId && file.driveId === driveId ? file : null;
+/** Google allows 124 bytes for each of these, name and value together. */
+function property(text: string, max = 100): string {
+  return Buffer.from(text.trim()).subarray(0, max).toString("utf8").replace(/\uFFFD+$/, "");
 }
 
-/** Streams an uploaded clip for HQ to review in the browser. */
-export async function streamUpload(fileId: string, range: string | null): Promise<Response | null> {
-  if (isDemo) return null;
-  const file = await inUploadsDrive(fileId);
-  if (!file) return null;
+/** Changes whether a clip is someone on camera or B-roll. */
+export async function setClipKind(fileId: string, folderId: string, clip: ClipKind): Promise<boolean> {
+  const found = await findUpload(fileId);
+  if (found?.parentId !== folderId) return false;
+  if (isDemo) {
+    demoFind(fileId)!.file.clip = clip;
+    return true;
+  }
+  return setProperties(fileId, { hubClip: clip });
+}
+
+/** Notes are stored with the file in Drive, which caps each property at about 120 bytes. */
+export const MAX_REVIEW_NOTE = 100;
+
+/** Records HQ's review of an uploaded clip. Passing null clears it. Returns the clip, or null if it isn't one of the hub's. */
+export async function setReview(fileId: string, review: "approved" | "reshoot" | null, note: string): Promise<StoredClip | null> {
+  const clip = await findUpload(fileId);
+  if (!clip || isPrivatePath(clip.path)) return null;
+  const trimmed = property(note, MAX_REVIEW_NOTE);
+  const next = { ...clip, review: review ?? undefined, reviewNote: (review && trimmed) || undefined };
+  if (isDemo) {
+    const { file } = demoFind(fileId)!;
+    file.review = next.review;
+    file.reviewNote = next.reviewNote;
+    return next;
+  }
+  return (await setProperties(fileId, { hubReview: review, hubReviewNote: next.reviewNote ?? null })) ? next : null;
+}
+
+/** People choose what they upload, so only real photo and video types are shown in the browser. Anything else just downloads. */
+function playableType(type: string): string {
+  return /^(video\/[\w.+-]+|image\/(jpeg|png|webp|gif|heic|heif))\b/i.test(type) ? type : "application/octet-stream";
+}
+
+/** Streams an uploaded file. The caller checks that the person may see it. */
+export async function streamUpload(file: Pick<Upload, "id" | "mimeType">, range: string | null): Promise<Response | null> {
+  if (isDemo) return demoStream(file, range);
   const res = await googleFetch(
-    `${API}/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
+    `${API}/${encodeURIComponent(file.id)}?alt=media&supportsAllDrives=true`,
     { headers: range ? { Range: range } : {} },
     "write",
   );
   if (!res.ok && res.status !== 206) return null;
-  const headers = new Headers({ "Content-Type": res.headers.get("Content-Type") ?? file.mimeType, "Cache-Control": "private, max-age=300" });
+  const headers = new Headers({ "Content-Type": playableType(res.headers.get("Content-Type") ?? file.mimeType), "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" });
   for (const h of ["Content-Length", "Content-Range", "Accept-Ranges"]) {
     const v = res.headers.get(h);
     if (v) headers.set(h, v);
   }
   return new Response(res.body, { status: res.status, headers });
+}
+
+function demoStream(file: Pick<Upload, "id" | "mimeType">, range: string | null): Response | null {
+  const bytes = demo.bytes.get(file.id);
+  if (!bytes) return null;
+  const m = range?.match(/^bytes=(\d+)-(\d*)$/);
+  const start = m ? Number(m[1]) : 0;
+  const end = m?.[2] ? Math.min(Number(m[2]), bytes.length - 1) : bytes.length - 1;
+  const headers = { "Content-Type": playableType(file.mimeType), "Accept-Ranges": "bytes", "Content-Length": String(end - start + 1), "Cache-Control": "private, no-store" };
+  const body = bytes.slice(start, end + 1) as Uint8Array<ArrayBuffer>;
+  return m
+    ? new Response(body, { status: 206, headers: { ...headers, "Content-Range": `bytes ${start}-${end}/${bytes.length}` } })
+    : new Response(body, { headers });
+}
+
+/** Whether there's anything to play. Demo mode's sample clips are only names. */
+export function canPlay(file: Pick<Upload, "id">): boolean {
+  return !isDemo || demo.bytes.has(file.id);
+}
+
+/** What the hub notes on a file as it's uploaded. */
+export interface UploadExtra {
+  clip?: ClipKind;
+  job?: JobDetails;
+}
+
+function extraProperties({ clip, job }: UploadExtra): Record<string, string> {
+  return {
+    ...(clip ? { hubClip: clip } : {}),
+    ...(job
+      ? {
+          hubJobFile: "1",
+          hubJob: property(job.location),
+          hubProduct: property(job.product),
+          hubTown: property(job.town),
+          hubMoment: property(job.moment),
+          hubConsentBy: property(job.consentBy),
+        }
+      : {}),
+  };
 }
 
 /**
@@ -269,10 +422,11 @@ export async function startUpload(
   file: { name: string; size: number; type: string },
   uploader: { email: string; name: string },
   origin: string | null,
+  extra: UploadExtra = {},
 ): Promise<string> {
   if (isDemo) {
     const id = randomUUID();
-    demo.sessions.set(id, { folderId, name: file.name, size: file.size, mimeType: file.type, received: 0, uploadedBy: uploader.name });
+    demo.sessions.set(id, { folderId, name: file.name, size: file.size, mimeType: file.type, received: 0, uploadedBy: uploader.name, extra, chunks: [] });
     return `demo:${id}`;
   }
   const headers: Record<string, string> = {
@@ -291,7 +445,7 @@ export async function startUpload(
         parents: [folderId],
         description: `Uploaded by ${uploader.name} (${uploader.email}) through the Marketing Hub.`,
         // appProperties keys plus values are limited to 124 bytes each.
-        appProperties: { hubUploader: uploader.name.slice(0, 100), hubUploaderEmail: uploader.email.slice(0, 100) },
+        appProperties: { hubUploader: property(uploader.name), hubUploaderEmail: property(uploader.email), ...extraProperties(extra) },
       }),
     },
     "write",
@@ -336,10 +490,13 @@ export async function sendChunk(sessionUrl: string, chunk: ArrayBuffer, contentR
     const session = demo.sessions.get(sessionUrl.slice("demo:".length));
     if (!session || session.received !== start || session.size !== total) throw new Error("Unknown or out-of-order upload");
     session.received = end + 1;
+    if (total <= DEMO_KEEP_BYTES) session.chunks.push(new Uint8Array(chunk));
     if (session.received < total) return { done: false, nextOffset: session.received };
     const list = demo.files.get(session.folderId) ?? [];
-    list.unshift({ id: randomUUID(), name: session.name, size: total, mimeType: session.mimeType, createdTime: new Date().toISOString(), uploadedBy: session.uploadedBy });
+    const id = randomUUID();
+    list.unshift({ id, name: session.name, size: total, mimeType: session.mimeType, createdTime: new Date().toISOString(), uploadedBy: session.uploadedBy, ...session.extra });
     demo.files.set(session.folderId, list);
+    if (session.chunks.length) demo.bytes.set(id, new Uint8Array(Buffer.concat(session.chunks)));
     demo.sessions.delete(sessionUrl.slice("demo:".length));
     return { done: true, nextOffset: total };
   }
@@ -360,6 +517,7 @@ export async function trashUpload(fileId: string, folderId: string): Promise<boo
     const list = demo.files.get(folderId) ?? [];
     const next = list.filter((f) => f.id !== fileId);
     demo.files.set(folderId, next);
+    demo.bytes.delete(fileId);
     return next.length !== list.length;
   }
   const file = await googleJson<{ parents?: string[] }>(`${API}/${encodeURIComponent(fileId)}?fields=parents&supportsAllDrives=true`, {}, "write").catch(() => null);

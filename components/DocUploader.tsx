@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { MAX_BYTES, uploadFile } from "@/lib/chunked-upload";
 
-/** HQ uploads documents (the year-one plan and the rest) into a location's private folder. */
-export function DocUploader({ location }: { location: string }) {
+/** HQ uploads into a location's private documents, or onto its shelf of logo, wrap, sign and card files. */
+export function DocUploader({ location, shelf = false }: { location: string; shelf?: boolean }) {
   const router = useRouter();
   const inputId = useId();
   const [status, setStatus] = useState<{ name: string; pct: number } | null>(null);
@@ -23,7 +23,7 @@ export function DocUploader({ location }: { location: string }) {
         const res = await fetch("/api/admin/docs", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ location, name: file.name, size: file.size, type: file.type }),
+          body: JSON.stringify({ location, name: file.name, size: file.size, type: file.type, shelf: shelf ? "shelf" : "docs" }),
         });
         const body = await res.json();
         if (!res.ok) throw new Error(body.error ?? "Couldn't start the upload.");
@@ -36,7 +36,7 @@ export function DocUploader({ location }: { location: string }) {
     }
     setStatus(null);
     if (done) {
-      setMessage((m) => m ?? { text: done === 1 ? "Uploaded." : `Uploaded ${done} documents.`, error: false });
+      setMessage((m) => m ?? { text: done === 1 ? "Uploaded." : `Uploaded ${done} files.`, error: false });
       router.refresh();
     }
   }
@@ -67,7 +67,7 @@ export function DocUploader({ location }: { location: string }) {
         }}
       />
       <label htmlFor={inputId} className="button secondary">
-        Upload documents
+        {shelf ? "Add files to the shelf" : "Upload documents"}
       </label>
       <p aria-live="polite">
         {status ? (
@@ -78,7 +78,7 @@ export function DocUploader({ location }: { location: string }) {
           <span className={message.error ? "upload-error" : undefined}>{message.text}</span>
         ) : (
           <>
-            <span className="drop-hint">or drag files here. </span>PDFs and other files. Only HQ and this location&rsquo;s people can open them.
+            <span className="drop-hint">or drag files here. </span>{shelf ? "Everyone at this location can download them." : "PDFs and other files. Only HQ and this location\u2019s owners can open them."}
           </>
         )}
       </p>

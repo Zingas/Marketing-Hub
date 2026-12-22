@@ -4,55 +4,68 @@ import { googleFetch, googleJson } from "./google";
 import type { LocationDoc } from "./types";
 import { folderIn, listUploads, safeName, trashUpload } from "./uploads";
 
-// Each location's private documents (the year-one plan and anything else HQ adds) live in
-// the uploads Shared Drive, in a folder that is NOT shared with franchisees:
-//   <uploads Shared Drive>/_Location documents/<Location>/<files>
+// Files HQ keeps for one location, in the uploads Shared Drive, in folders that are NOT shared
+// with franchisees:
+//   <uploads Shared Drive>/_Location documents/<Location>/<files>   the year-one plan and other private papers
+//   <uploads Shared Drive>/_Location shelf/<Location>/<files>       its own logo, wrap, sign and card files
 // Franchisees only ever see these through the hub, which checks their location.
-// HUB_LOCATION_DOCS_FOLDER_ID can point somewhere else instead.
+// HUB_LOCATION_DOCS_FOLDER_ID can point the documents somewhere else instead.
+
+export type Shelf = "docs" | "shelf";
 
 const API = "https://www.googleapis.com/drive/v3/files";
 const FOLDER = "application/vnd.google-apps.folder";
 const ALL_DRIVES = "supportsAllDrives=true&includeItemsFromAllDrives=true&corpora=allDrives";
 const JSON_HEADERS = { "Content-Type": "application/json; charset=UTF-8" };
-const DOCS_FOLDER_NAME = "_Location documents";
+const FOLDER_NAMES: Record<Shelf, string> = { docs: "_Location documents", shelf: "_Location shelf" };
 
 export function docsEnabled() {
   return isDemo || Boolean(config.locationDocsFolderId || config.uploadsFolderId);
 }
 
-async function docsRoot(): Promise<string> {
-  if (config.locationDocsFolderId) return config.locationDocsFolderId;
+async function docsRoot(shelf: Shelf): Promise<string> {
+  if (shelf === "docs" && config.locationDocsFolderId) return config.locationDocsFolderId;
   if (!config.uploadsFolderId) throw new Error("Set HUB_UPLOADS_FOLDER_ID (or HUB_LOCATION_DOCS_FOLDER_ID) to store location documents.");
-  return folderIn(config.uploadsFolderId, DOCS_FOLDER_NAME);
+  return folderIn(config.uploadsFolderId, FOLDER_NAMES[shelf]);
 }
 
-/** The location's documents folder, created if needed. */
-export async function docsFolder(location: string): Promise<string> {
-  if (isDemo) return `demo-docs-${location}`;
-  return folderIn(await docsRoot(), safeName(location));
+/** The location's folder for these files, created if needed. */
+export async function docsFolder(location: string, shelf: Shelf = "docs"): Promise<string> {
+  if (isDemo) return `demo-${shelf}-${location}`;
+  return folderIn(await docsRoot(shelf), safeName(location));
 }
 
 // ---- Demo mode -------------------------------------------------------------------
 
-const demoDocs = new Map<string, LocationDoc[]>();
+const demoGlobal = globalThis as typeof globalThis & { __hubDemoDocs?: Map<string, LocationDoc[]> };
+const demoDocs = (demoGlobal.__hubDemoDocs ??= new Map<string, LocationDoc[]>());
 
-async function demoList(location: string): Promise<LocationDoc[]> {
-  if (!demoDocs.has(location)) {
-    demoDocs.set(location, [
-      {
-        id: `demo-plan-${location}`,
-        name: "Year-one marketing plan.pdf",
-        mimeType: "application/pdf",
-        size: 4_200_000,
-        modifiedTime: "2026-12-10T15:00:00Z",
-        pinned: true,
-        hidden: false,
-      },
-    ]);
-  }
-  const list = demoDocs.get(location)!;
+const demoFile = (id: string, name: string, size: number, pinned = false): LocationDoc => ({
+  id,
+  name,
+  mimeType: name.endsWith(".pdf") ? "application/pdf" : name.endsWith(".png") ? "image/png" : "application/postscript",
+  size,
+  modifiedTime: "2026-12-10T15:00:00Z",
+  pinned,
+  hidden: false,
+});
+
+function demoStart(location: string, shelf: Shelf): LocationDoc[] {
+  if (shelf === "docs") return [demoFile(`demo-plan-${location}`, "Year-one marketing plan.pdf", 4_200_000, true)];
+  if (!/^vero/i.test(location)) return [];
+  return [
+    demoFile("demo-shelf-logo", "Zingas of Vero Beach logo.png", 180_000),
+    demoFile("demo-shelf-sign", "Vero Beach yard sign 18x24.pdf", 2_600_000),
+    demoFile("demo-shelf-card", "Vero Beach business cards.pdf", 900_000),
+  ];
+}
+
+async function demoList(location: string, shelf: Shelf): Promise<LocationDoc[]> {
+  const key = `${shelf}/${location}`;
+  if (!demoDocs.has(key)) demoDocs.set(key, demoStart(location, shelf));
+  const list = demoDocs.get(key)!;
   // Files uploaded through the hub in demo mode land in the demo uploads store.
-  for (const u of await listUploads(await docsFolder(location))) {
+  for (const u of await listUploads(await docsFolder(location, shelf))) {
     if (!list.some((d) => d.id === u.id)) {
       list.push({ id: u.id, name: u.name, mimeType: u.mimeType, size: u.size, modifiedTime: u.createdTime, pinned: false, hidden: false });
     }
@@ -83,11 +96,11 @@ const toDoc = (f: DriveFile): LocationDoc => ({
 });
 
 /** Pinned first, then newest. Hidden files are left out unless `includeHidden`. */
-export async function listDocs(location: string, includeHidden = false): Promise<LocationDoc[]> {
+export async function listDocs(location: string, includeHidden = false, shelf: Shelf = "docs"): Promise<LocationDoc[]> {
   const all = isDemo
-    ? await demoList(location)
+    ? await demoList(location, shelf)
     : await (async () => {
-        const folderId = await docsFolder(location);
+        const folderId = await docsFolder(location, shelf);
         const q = `'${folderId}' in parents and trashed = false and mimeType != '${FOLDER}'`;
         const data = await googleJson<{ files: DriveFile[] }>(
           `${API}?q=${encodeURIComponent(q)}&fields=files(id,name,mimeType,size,modifiedTime,appProperties)&pageSize=200&${ALL_DRIVES}`,
@@ -102,9 +115,9 @@ export async function listDocs(location: string, includeHidden = false): Promise
 }
 
 /** The document, if it's in this location's folder. */
-async function docIn(location: string, fileId: string): Promise<LocationDoc | null> {
-  if (isDemo) return (await demoList(location)).find((d) => d.id === fileId) ?? null;
-  const folderId = await docsFolder(location);
+async function docIn(location: string, fileId: string, shelf: Shelf): Promise<LocationDoc | null> {
+  if (isDemo) return (await demoList(location, shelf)).find((d) => d.id === fileId) ?? null;
+  const folderId = await docsFolder(location, shelf);
   const file = await googleJson<DriveFile>(
     `${API}/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,modifiedTime,parents,appProperties,trashed&supportsAllDrives=true`,
     {},
@@ -126,7 +139,7 @@ async function patch(fileId: string, body: object) {
 }
 
 export async function setDocFlag(location: string, fileId: string, flag: "pinned" | "hidden", on: boolean): Promise<boolean> {
-  const doc = await docIn(location, fileId);
+  const doc = await docIn(location, fileId, "docs");
   if (!doc) return false;
   if (isDemo) {
     doc[flag] = on;
@@ -137,12 +150,12 @@ export async function setDocFlag(location: string, fileId: string, flag: "pinned
   return true;
 }
 
-export async function trashDoc(location: string, fileId: string): Promise<boolean> {
-  const doc = await docIn(location, fileId);
+export async function trashDoc(location: string, fileId: string, shelf: Shelf = "docs"): Promise<boolean> {
+  const doc = await docIn(location, fileId, shelf);
   if (!doc) return false;
   if (isDemo) {
-    await trashUpload(fileId, await docsFolder(location));
-    demoDocs.set(location, (await demoList(location)).filter((d) => d.id !== fileId));
+    await trashUpload(fileId, await docsFolder(location, shelf));
+    demoDocs.set(`${shelf}/${location}`, (await demoList(location, shelf)).filter((d) => d.id !== fileId));
     return true;
   }
   await patch(fileId, { trashed: true });
@@ -152,8 +165,8 @@ export async function trashDoc(location: string, fileId: string): Promise<boolea
 // ---- Serving ----------------------------------------------------------------------
 
 /** Streams a document. Google Docs, Sheets and Slides come out as PDF. Null if it isn't this location's. */
-export async function streamDoc(location: string, fileId: string, range: string | null): Promise<{ res: Response; doc: LocationDoc } | null> {
-  const doc = await docIn(location, fileId);
+export async function streamDoc(location: string, fileId: string, range: string | null, shelf: Shelf = "docs"): Promise<{ res: Response; doc: LocationDoc } | null> {
+  const doc = await docIn(location, fileId, shelf);
   if (!doc) return null;
   if (isDemo) {
     return { doc, res: new Response(`This is a demo file standing in for "${doc.name}".\n`, { headers: { "Content-Type": "text/plain; charset=utf-8" } }) };

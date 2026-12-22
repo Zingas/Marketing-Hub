@@ -1,7 +1,8 @@
 import "server-only";
 import { parseDate } from "./dates";
 import { findLocation } from "./locations";
-import { getSettingsFresh } from "./settings";
+import { parseRole, worksAcrossLocations } from "./permissions";
+import { getSettingsFresh, territoryCount, townOf } from "./settings";
 import { appendRow, deleteRow, readRows, SheetWriteError, updateRow } from "./sheet-write";
 import { TABS } from "./tabs";
 import type { HubLocation, LocationStatus } from "./types";
@@ -20,7 +21,7 @@ export function cleanStatus(raw: string): LocationStatus {
 }
 
 function locationRow(l: HubLocation): string[] {
-  return [l.name, l.displayName, l.launchDate, l.territory, l.status];
+  return [l.name, l.displayName, l.launchDate, l.territory, l.status, l.town, l.neighborhood, l.territories ? String(l.territories) : ""];
 }
 
 /** Checks the fields typed into the location form. Returns an error message or the cleaned location. */
@@ -38,6 +39,9 @@ export function readLocationForm(form: FormData, name: string): HubLocation | st
     launchDate,
     territory: String(form.get("territory") ?? "").trim().slice(0, 120),
     status: cleanStatus(String(form.get("status") ?? "")),
+    town: (String(form.get("town") ?? "").trim() || townOf(name)).slice(0, 80),
+    neighborhood: String(form.get("neighborhood") ?? "").trim().slice(0, 80),
+    territories: territoryCount(String(form.get("territories") ?? "")),
   };
 }
 
@@ -62,8 +66,14 @@ export async function setStatus(name: string, status: LocationStatus) {
   await saveLocation({ ...location, status });
 }
 
+/** The access someone at a location gets. Owners are always owners; anyone else is a manager unless HQ picked something else. */
+function locationRole(role: string | undefined, position: string): string {
+  if (role === "franchisee" || role === "manager" || role === "viewer") return role;
+  return position === "Owner" ? "franchisee" : "manager";
+}
+
 /** Adds someone to a location, or moves them there if they're already on the Users tab. Returns a note for the page. */
-export async function addPerson(locationName: string, input: { email: string; name: string; position: string }): Promise<string> {
+export async function addPerson(locationName: string, input: { email: string; name: string; position: string; role?: string }): Promise<string> {
   const email = input.email.trim().toLowerCase();
   if (!EMAIL.test(email)) throw new SheetWriteError("That email address doesn't look right.");
   const name = input.name.trim().slice(0, 80);
@@ -77,9 +87,11 @@ export async function addPerson(locationName: string, input: { email: string; na
   const row = (await readRows(TABS.users)).find((r) => same(r.values[0], email));
   if (row) {
     const [address, oldName, , role] = row.values;
-    await updateRow(TABS.users, row.row, [address, name || oldName, location.name, role || "franchisee", position]);
+    // HQ people keep the access they have; everyone else gets what was picked for this location.
+    const next = worksAcrossLocations(parseRole(role)) ? role : locationRole(input.role, position);
+    await updateRow(TABS.users, row.row, [address, name || oldName, location.name, next, position]);
   } else {
-    await appendRow(TABS.users, [email, name, location.name, "franchisee", position]);
+    await appendRow(TABS.users, [email, name, location.name, locationRole(input.role, position), position]);
   }
   return existing?.location
     ? `Moved ${name || existing.name || email} from ${findLocation(settings, existing.location)?.displayName ?? existing.location} to ${location.displayName}.`
@@ -97,14 +109,14 @@ export async function setPosition(email: string, position: string) {
 }
 
 /**
- * Takes someone off a location. Franchisees lose access entirely (their Users row is
- * deleted); HQ admins keep their access and just stop being linked to the location.
+ * Takes someone off a location. People at a location lose access entirely (their Users row is
+ * deleted); people who work across locations just stop being linked to this one.
  */
 export async function removePerson(locationName: string, email: string) {
   const rows = await readRows(TABS.users);
   const row = rows.find((r) => same(r.values[0], email) && same(r.values[2], locationName));
   if (!row) throw new SheetWriteError("That person isn't linked to this location anymore.");
-  if (same(row.values[3], "admin")) {
+  if (worksAcrossLocations(parseRole(row.values[3]))) {
     const values = [...row.values];
     values[2] = "";
     await updateRow(TABS.users, row.row, values);

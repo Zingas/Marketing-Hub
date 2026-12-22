@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   KIND_FILTERS,
@@ -12,6 +13,7 @@ import {
   isPhotographic,
 } from "@/lib/assets";
 import type { Asset, AssetKind } from "@/lib/types";
+import { setSaved } from "@/app/(hub)/saved/actions";
 
 export type GridAsset = Asset & { path?: string };
 
@@ -44,9 +46,11 @@ interface Props {
   /** Show "Open in Drive" in the preview. */
   isAdmin?: boolean;
   initialFileId?: string;
+  /** The files this person has saved. Leave it out to hide the save buttons. */
+  saved?: string[];
 }
 
-export function AssetGrid({ assets, filterable = false, canStream, isAdmin = false, initialFileId }: Props) {
+export function AssetGrid({ assets, filterable = false, canStream, isAdmin = false, initialFileId, saved }: Props) {
   const [kind, setKind] = useState<AssetKind | null>(null);
   const [openId, setOpenId] = useState<string | null>(initialFileId ?? null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -99,6 +103,26 @@ export function AssetGrid({ assets, filterable = false, canStream, isAdmin = fal
     if (e.key === "ArrowLeft") step(-1);
   };
 
+  const [keep, setKeep] = useState(() => new Set(saved));
+  const [problem, setProblem] = useState<string | null>(null);
+  const toggleSaved = async (id: string) => {
+    const on = !keep.has(id);
+    const set = (add: boolean) =>
+      setKeep((old) => {
+        const next = new Set(old);
+        if (add) next.add(id);
+        else next.delete(id);
+        return next;
+      });
+    set(on);
+    setProblem(null);
+    const result = await setSaved(id, on).catch(() => ({ error: "That didn't save. Check your connection and try again." }));
+    if (result?.error) {
+      set(!on);
+      setProblem(result.error);
+    }
+  };
+
   const [copied, setCopied] = useState(false);
   const copyLink = async () => {
     await navigator.clipboard.writeText(window.location.href);
@@ -133,6 +157,7 @@ export function AssetGrid({ assets, filterable = false, canStream, isAdmin = fal
               <span className={`asset-thumb${isPhotographic(asset) ? " photo" : ""}`}>
                 <Thumb asset={asset} />
                 {asset.kind === "video" && asset.durationMs ? <span className="asset-badge">{formatDuration(asset.durationMs)}</span> : null}
+                {asset.locked ? <span className="asset-badge old">Old version</span> : keep.has(asset.id) ? <span className="asset-badge saved">Saved</span> : null}
               </span>
               <span className="asset-name">{displayName(asset.name)}</span>
               <span className="asset-meta">{asset.path ?? metaLine(asset)}</span>
@@ -145,7 +170,7 @@ export function AssetGrid({ assets, filterable = false, canStream, isAdmin = fal
         {current && (
           <>
             <div className="preview-media">
-              <PreviewMedia asset={current} canStream={canStream} />
+              <PreviewMedia asset={current} canStream={canStream && (!current.locked || isAdmin)} />
             </div>
             <div className="preview-info">
               <button type="button" className="preview-close" onClick={close}>
@@ -180,6 +205,30 @@ export function AssetGrid({ assets, filterable = false, canStream, isAdmin = fal
                 ) : null}
                 <dt>Updated</dt>
                 <dd>{formatDate(current.modifiedTime)}</dd>
+                {current.products?.length ? (
+                  <>
+                    <dt>Product</dt>
+                    <dd>{current.products.join(", ")}</dd>
+                  </>
+                ) : null}
+                {current.setting ? (
+                  <>
+                    <dt>Setting</dt>
+                    <dd>{current.setting}</dd>
+                  </>
+                ) : null}
+                {current.tags?.length ? (
+                  <>
+                    <dt>Tags</dt>
+                    <dd>{current.tags.join(", ")}</dd>
+                  </>
+                ) : null}
+                {current.ends ? (
+                  <>
+                    <dt>Use until</dt>
+                    <dd>{formatDate(`${current.ends}T12:00:00Z`)}</dd>
+                  </>
+                ) : null}
                 {current.path ? (
                   <>
                     <dt>Folder</dt>
@@ -192,10 +241,22 @@ export function AssetGrid({ assets, filterable = false, canStream, isAdmin = fal
                 <p className="preview-hint">Opens in Adobe Illustrator or InDesign. Send it to your printer or sign shop as is.</p>
               ) : null}
               {current.googleNative ? <p className="preview-hint">Downloads as a PDF.</p> : null}
+              {current.locked ? (
+                <p className="preview-hint">
+                  This is an old version. <Link href="/wrap">Use the approved wrap</Link> instead.
+                </p>
+              ) : null}
               <div className="preview-actions">
-                <a className="button gold" href={fileUrl(current.id)} download={downloadName(current)}>
-                  Download
-                </a>
+                {!current.locked || isAdmin ? (
+                  <a className="button gold" href={fileUrl(current.id)} download={downloadName(current)}>
+                    Download
+                  </a>
+                ) : null}
+                {saved && !current.locked ? (
+                  <button type="button" className="button secondary" aria-pressed={keep.has(current.id)} onClick={() => toggleSaved(current.id)}>
+                    {keep.has(current.id) ? "Saved" : "Save to my list"}
+                  </button>
+                ) : null}
                 <button type="button" className="button secondary" onClick={copyLink}>
                   {copied ? "Link copied" : "Copy link"}
                 </button>
@@ -205,6 +266,11 @@ export function AssetGrid({ assets, filterable = false, canStream, isAdmin = fal
                   </a>
                 ) : null}
               </div>
+              {problem ? (
+                <p className="form-error" role="alert">
+                  {problem}
+                </p>
+              ) : null}
               <div className="preview-nav">
                 <button type="button" onClick={() => step(-1)} disabled={index <= 0}>
                   Previous

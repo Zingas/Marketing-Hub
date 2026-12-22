@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { can } from "@/lib/permissions";
 import { requireViewer } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 
@@ -19,7 +20,7 @@ export default async function ShopPage() {
       {sections.length === 0 && (
         <div className="empty">
           <h2>No links yet</h2>
-          <p>{viewer.role === "admin" ? <Link href="/admin/links">Add the first one</Link> : "The marketing team hasn't added any yet."}</p>
+          <p>{can(viewer, "hq") ? <Link href="/admin/links">Add the first one</Link> : "The marketing team hasn't added any yet."}</p>
         </div>
       )}
       {sections.map((section) => (

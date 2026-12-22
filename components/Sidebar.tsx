@@ -10,7 +10,10 @@ export interface SidebarProps {
   /** Months with scripts for that location. */
   videoMonths: { month: string; label: string; isNew: boolean; current: boolean }[];
   libraryFolders: { id: string; name: string }[];
-  admin: boolean;
+  /** What this person may open (see lib/permissions.ts). */
+  allowed: Record<"hub" | "hq" | "review" | "editing" | "money" | "allLocations", boolean>;
+  /** How many things are waiting for HQ. */
+  waiting: Record<"emails" | "requests" | "access" | "editing", number>;
   driveLink: string | null;
 }
 
@@ -66,7 +69,7 @@ function Group({
   );
 }
 
-export function Sidebar({ location, videoMonths, libraryFolders, admin, driveLink }: SidebarProps) {
+export function Sidebar({ location, videoMonths, libraryFolders, allowed, waiting, driveLink }: SidebarProps) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [hash, setHash] = useState("");
@@ -88,6 +91,22 @@ export function Sidebar({ location, videoMonths, libraryFolders, admin, driveLin
     </Link>
   );
 
+  const item = (href: string, label: string, { exact, count }: { exact?: boolean; count?: number } = {}) => (
+    <li>
+      {link(
+        href,
+        label,
+        exact ? pathname === href : on(href),
+        count ? (
+          <span className="side-count">
+            {count}
+            <span className="visually-hidden"> waiting</span>
+          </span>
+        ) : null,
+      )}
+    </li>
+  );
+
   return (
     <nav className={`sidebar${menuOpen ? " menu-open" : ""}`} aria-label="Main">
       <button type="button" className="sidebar-menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
@@ -96,62 +115,96 @@ export function Sidebar({ location, videoMonths, libraryFolders, admin, driveLin
       </button>
 
       <div className="sidebar-body">
-        {location && (
+        {allowed.hub && (
           <div className="side-section">
-            <p className="side-label">Zinga&rsquo;s of {location.displayName}</p>
+            <p className="side-label">{location ? <>Zinga&rsquo;s of {location.displayName}</> : "Locations"}</p>
             <ul className="side-list">
-              <li>{link("/", "Overview", pathname === "/")}</li>
-              <Group href="/videos" label="Videos" active={pathname === "/videos"} defaultOpen={on("/videos")}>
-                {videoMonths.length === 0 ? (
-                  <li className="side-empty">No scripts posted yet</li>
-                ) : (
-                  videoMonths.map((m) => (
-                    <li key={m.month}>
-                      <Link href={`/videos?month=${m.month}`}>
-                        {m.label}
-                        {m.isNew ? <span className="side-badge">New</span> : null}
-                        {m.current ? <span className="side-note">This month</span> : null}
-                      </Link>
-                    </li>
-                  ))
-                )}
-              </Group>
+              {item("/", location ? "Overview" : "Home", { exact: true })}
+              {location ? (
+                <Group href="/videos" label="Videos" active={pathname === "/videos"} defaultOpen={on("/videos")}>
+                  {videoMonths.length === 0 ? (
+                    <li className="side-empty">No scripts posted yet</li>
+                  ) : (
+                    videoMonths.map((m) => (
+                      <li key={m.month}>
+                        <Link href={`/videos?month=${m.month}`}>
+                          {m.label}
+                          {m.isNew ? <span className="side-badge">New</span> : null}
+                          {m.current ? <span className="side-note">This month</span> : null}
+                        </Link>
+                      </li>
+                    ))
+                  )}
+                </Group>
+              ) : (
+                item("/videos", "Videos")
+              )}
+              {item("/jobs", "Job photos")}
+              {item("/requests", "Requests", { count: waiting.requests })}
+              {item("/calendar", "Calendar")}
+              {item("/partners", "Referral partners")}
             </ul>
           </div>
         )}
 
-        <div className="side-section">
-          <p className="side-label">Marketing toolkit</p>
-          <ul className="side-list">
-            {!location && <li>{link("/", "Home", pathname === "/")}</li>}
-            {!location && admin && <li>{link("/videos", "Videos", on("/videos"))}</li>}
-            <Group href="/library" label="Library" active={pathname === "/library"} defaultOpen={on("/library")}>
-              {libraryFolders.length === 0 ? (
-                <li className="side-empty">No folders yet</li>
-              ) : (
-                libraryFolders.map((f) => <li key={f.id}>{link(`/library/${f.id}`, f.name, on(`/library/${f.id}`))}</li>)
-              )}
-            </Group>
-            <Group href="/brand" label="Brand" active={pathname === "/brand" && !hash} defaultOpen={on("/brand")}>
-              {BRAND_LINKS.map((b) => (
-                <li key={b.hash}>{link(`/brand#${b.hash}`, b.label, pathname === "/brand" && hash === b.hash)}</li>
-              ))}
-            </Group>
-            <li>{link("/shop", "Order & shop", on("/shop"))}</li>
-            <li>{link("/search", "Search", on("/search"))}</li>
-          </ul>
-        </div>
-
-        {admin && (
+        {allowed.money && (
           <div className="side-section">
-            <p className="side-label">HQ</p>
+            <p className="side-label">Budget and results</p>
             <ul className="side-list">
-              <li>{link("/admin/scripts", "Scripts", on("/admin/scripts"))}</li>
-              <li>{link("/admin/locations", "Locations", on("/admin/locations"))}</li>
-              <li>{link("/admin/videos", "Video reviews", on("/admin/videos"))}</li>
-              <li>{link("/admin/people", "People", on("/admin/people"))}</li>
-              <li>{link("/admin/announcements", "Announcements", on("/admin/announcements"))}</li>
-              <li>{link("/admin/links", "Links", on("/admin/links"))}</li>
+              {item("/fund", "Go-to-market fund")}
+              {item("/spend", "Spend against plan")}
+              {item("/scorecard", "Scorecard")}
+              {item("/report", "Monthly report")}
+              {item("/shared-fund", "Shared marketing fund")}
+            </ul>
+          </div>
+        )}
+
+        {allowed.hub && (
+          <div className="side-section">
+            <p className="side-label">Marketing toolkit</p>
+            <ul className="side-list">
+              {item("/ask", "Ask the hub")}
+              <Group href="/library" label="Library" active={pathname === "/library"} defaultOpen={on("/library")}>
+                {libraryFolders.length === 0 ? (
+                  <li className="side-empty">No folders yet</li>
+                ) : (
+                  libraryFolders.map((f) => <li key={f.id}>{link(`/library/${f.id}`, f.name, on(`/library/${f.id}`))}</li>)
+                )}
+              </Group>
+              {item("/saved", "Saved files")}
+              {item("/search", "Search")}
+              <Group href="/brand" label="Brand" active={pathname === "/brand" && !hash} defaultOpen={on("/brand")}>
+                {BRAND_LINKS.map((b) => (
+                  <li key={b.hash}>{link(`/brand#${b.hash}`, b.label, pathname === "/brand" && hash === b.hash)}</li>
+                ))}
+              </Group>
+              {item("/wrap", "Vehicle wrap")}
+              {item("/what-works", "What works")}
+              {item("/vendors", "Vendors")}
+              {item("/shop", "Order & shop")}
+            </ul>
+          </div>
+        )}
+
+        {allowed.editing && (
+          <div className="side-section">
+            <p className="side-label">{allowed.review ? "HQ" : "Editing"}</p>
+            <ul className="side-list">
+              {allowed.review && item("/admin/videos", "Video reviews")}
+              {item("/editing", "Editing board", { count: allowed.review ? waiting.editing : 0 })}
+              {allowed.hq && (
+                <>
+                  {item("/admin/emails", "Emails", { count: waiting.emails })}
+                  {item("/admin/scripts", "Scripts")}
+                  {item("/admin/announcements", "Announcements")}
+                  {item("/admin/locations", "Locations")}
+                  {item("/admin/people", "People", { count: waiting.access })}
+                  {item("/admin/files", "Library names and tags")}
+                  {item("/admin/minimums", "Franchise minimums")}
+                  {item("/admin/links", "Links")}
+                </>
+              )}
               {driveLink && (
                 <li>
                   <a href={driveLink} target="_blank" rel="noreferrer">

@@ -6,14 +6,16 @@ import { createHash } from "node:crypto";
 export interface Tab {
   title: string;
   headers: readonly string[];
+  /** Kept in the hub's private records sheet instead of the settings sheet (see lib/tables.ts). */
+  private?: boolean;
 }
 
 export const TABS = {
   links: { title: "Links", headers: ["Section", "Title", "Description", "URL", "Button label"] },
-  announcements: { title: "Announcements", headers: ["Date", "Title", "Message", "Link"] },
+  announcements: { title: "Announcements", headers: ["Date", "Title", "Message", "Link", "Audience", "ID"] },
   users: { title: "Users", headers: ["Email", "Name", "Location", "Role", "Position"] },
   scripts: { title: "Scripts", headers: ["Month", "Title", "Script", "Filming notes", "Length", "Example link", "Location", "Status", "Folder"] },
-  locations: { title: "Locations", headers: ["Location", "Display name", "Launch date", "Territory", "Status"] },
+  locations: { title: "Locations", headers: ["Location", "Display name", "Launch date", "Territory", "Status", "Town", "Neighborhood", "Territories"] },
   plan: { title: "Location plan", headers: ["Location", "Kind", "Date", "Label", "Value", "Note"] },
 } as const satisfies Record<string, Tab>;
 

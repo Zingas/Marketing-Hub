@@ -10,3 +10,27 @@ export const BRAND_COLORS = [
   { name: "Daylight", hex: "#FAEEE4", rgb: "250, 238, 228", cmyk: "1, 5, 8, 0", role: "Warm light background" },
   { name: "Sanctuary White", hex: "#FDF9FD", rgb: "253, 249, 253", cmyk: "0, 2, 0, 0", role: "Clean white space" },
 ];
+
+// The words of the brand guide. The Brand page shows them, and Ask the hub answers from them.
+
+export const LOGO_RULE =
+  "Use the gold mark on Deep Shade whenever you can. On light backgrounds, use the dark wordmark. Leave clear space around it, and never stretch, recolor or add effects.";
+export const LOGO_FILES = "PNG for screens and documents. SVG for websites. EPS or AI for printers, sign shops and embroidery.";
+export const COLOR_RULE = "Use CMYK values for print and RGB or hex for screens.";
+export const TYPE_RULE =
+  "Headlines are always Essonnes. Everything else is Alfabet. If you don\u2019t have the brand fonts installed, Georgia and Arial are acceptable substitutes for documents.";
+export const VOICE_RULE = "The calm expert who understands how a home behaves. Start with what the homeowner notices, then say what changes. Recommend; don\u2019t just describe.";
+export const VOICE_PAIRS = [
+  { good: "Cut glare in the west-facing family room without darkening it.", weak: "Deliver a seamless shading solution." },
+  { good: "Make the patio usable when bugs and heat would normally send you inside.", weak: "Transform your outdoor lifestyle." },
+];
+export const WORDS_TO_USE = [
+  "Room, patio, morning light, afternoon glare, privacy, comfort, season",
+  "Expertly shaded, better light, less glare, inside and out",
+  "Use the patio more often, planned around how you live",
+];
+export const WORDS_TO_SKIP = [
+  "Seamless, elevated, transform, luxury, white-glove, best-in-class",
+  "Outdoor oasis, touch of a button, style and function",
+  "Price-led or discount language",
+];

@@ -1,25 +1,23 @@
 import { downloadName } from "@/lib/assets";
 import { isDemo } from "@/lib/config";
-import { fetchContent, getIndex } from "@/lib/drive";
+import { fetchContent } from "@/lib/drive";
+import { libraryFile } from "@/lib/library";
+import { disposition } from "@/lib/serve";
 import { getViewer } from "@/lib/session";
 
 // Large videos can take a while to stream through.
 export const maxDuration = 300;
-
-function disposition(type: "inline" | "attachment", filename: string) {
-  const ascii = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
-  return `${type}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
-}
 
 /**
  * Streams a file from Drive through the hub, so franchisees don't need their own Drive access.
  * `?inline=1` displays it in the browser (used for video and PDF previews) instead of downloading.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await getViewer())) return new Response("Sign in to download files.", { status: 401 });
-  const { id } = await params;
-  const asset = (await getIndex()).assets[id];
-  if (!asset) return new Response("Not found", { status: 404 });
+  const viewer = await getViewer();
+  if (!viewer) return new Response("Sign in to download files.", { status: 401 });
+  const asset = await libraryFile(viewer, (await params).id);
+  if (asset === "missing") return new Response("Not found", { status: 404 });
+  if (asset === "locked") return new Response("This is an old version of the vehicle wrap. The current one is on the Vehicle wrap page.", { status: 403 });
 
   const inline = new URL(request.url).searchParams.get("inline") === "1";
   const filename = downloadName(asset);

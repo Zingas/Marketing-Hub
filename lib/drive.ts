@@ -3,6 +3,7 @@ import { extensionOf, kindOf } from "./assets";
 import { config, isDemo } from "./config";
 import { demoIndex } from "./demo";
 import { googleFetch, googleJson } from "./google";
+import { searchWords } from "./library-view";
 import type { Asset, Folder, HubIndex } from "./types";
 
 const FOLDER = "application/vnd.google-apps.folder";
@@ -187,20 +188,28 @@ export function recentAssets(index: HubIndex, limit: number): Asset[] {
     .slice(0, limit);
 }
 
-export function searchIndex(index: HubIndex, query: string, kind?: string): { assets: Asset[]; folders: Folder[] } {
+export interface SearchFilters {
+  kind?: string;
+  product?: string;
+  setting?: string;
+}
+
+/** Files and folders matching every word. With filters and no words, everything the filters allow. */
+export function searchIndex(index: HubIndex, query: string, filters: SearchFilters = {}): { assets: Asset[]; folders: Folder[] } {
+  const { kind, product, setting } = filters;
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!terms.length) return { assets: [], folders: [] };
+  if (!terms.length && !kind && !product && !setting) return { assets: [], folders: [] };
   const matches = (text: string) => terms.every((t) => text.includes(t));
 
-  const folders = Object.values(index.folders).filter((f) => f.parentId && matches(`${f.name} ${f.description ?? ""}`.toLowerCase()));
+  const folders = terms.length ? Object.values(index.folders).filter((f) => f.parentId && matches(`${f.name} ${f.description ?? ""}`.toLowerCase())) : [];
 
   const scored = Object.values(index.assets)
-    .filter((a) => !kind || a.kind === kind)
+    .filter((a) => (!kind || a.kind === kind) && (!product || a.products?.includes(product)) && (!setting || a.setting === setting))
     .map((a) => {
       const name = a.name.toLowerCase();
-      const haystack = `${name} ${a.description ?? ""} ${folderPath(index, a.folderId)}`.toLowerCase();
+      const haystack = `${name} ${a.description ?? ""} ${folderPath(index, a.folderId)} ${searchWords(a)}`.toLowerCase();
       if (!matches(haystack)) return null;
-      // Name matches rank above matches that only hit the folder path.
+      // Name matches rank above matches that only hit the folder path or a tag.
       const score = terms.filter((t) => name.includes(t)).length;
       return { a, score };
     })

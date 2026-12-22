@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { parseDate, today } from "./dates";
 import { findLocation } from "./locations";
 import { getSettingsFresh } from "./settings";
@@ -14,10 +15,14 @@ function link(raw: string, required: boolean): string {
   return url;
 }
 
-export async function saveAnnouncement(ref: string, input: { date: string; title: string; message: string; url: string }) {
+export async function saveAnnouncement(ref: string, input: { date: string; title: string; message: string; url: string; audience: string; id: string }) {
   const title = input.title.trim().slice(0, 120);
   if (!title) throw new SheetWriteError("Give the announcement a title.");
-  await saveRecord(TABS.announcements, ref, [parseDate(input.date) || today(), title, input.message.trim().slice(0, 2000), link(input.url, false)]);
+  const group = ["", "Pre-launch", "Open"].includes(input.audience);
+  const audience = group ? input.audience : findLocation(await getSettingsFresh(), input.audience)?.name;
+  if (audience === undefined) throw new SheetWriteError("That location doesn't exist anymore. Pick who this is for again.");
+  const id = input.id || randomUUID().slice(0, 8);
+  await saveRecord(TABS.announcements, ref, [parseDate(input.date) || today(), title, input.message.trim().slice(0, 2000), link(input.url, false), audience, id]);
 }
 
 export async function saveLink(ref: string, input: { section: string; title: string; description: string; url: string; buttonLabel: string }) {

@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { CategoryGrid } from "@/components/CategoryGrid";
 import { LocationOverview } from "@/components/LocationOverview";
+import { News } from "@/components/News";
 import { displayName, formatDate, isPhotographic } from "@/lib/assets";
-import { categories, getIndex, recentAssets } from "@/lib/drive";
+import { newsFor } from "@/lib/announcements";
+import { categories, recentAssets } from "@/lib/drive";
+import { getLibrary } from "@/lib/library";
 import { findLocation } from "@/lib/locations";
 import { currentMonth, monthLabel } from "@/lib/months";
+import { can } from "@/lib/permissions";
 import { firstName, requireViewer } from "@/lib/session";
 import { getSettings, getSettingsForAdmin } from "@/lib/settings";
 
@@ -13,25 +17,28 @@ function greeting() {
   return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 }
 
-type Props = { searchParams: Promise<{ as?: string }> };
+type Props = { searchParams: Promise<{ as?: string; notice?: string; error?: string }> };
 
 export default async function HomePage({ searchParams }: Props) {
   const viewer = await requireViewer();
-  const [{ as }, settings] = await Promise.all([searchParams, viewer.role === "admin" ? getSettingsForAdmin() : getSettings()]);
+  const across = can(viewer, "allLocations");
+  const [{ as, notice, error }, settings] = await Promise.all([searchParams, across ? getSettingsForAdmin() : getSettings()]);
 
   // People with a location land on that location's page. HQ can look at any location's page with ?as=.
-  const viewAs = viewer.role === "admin" && as ? findLocation(settings, as) : null;
+  const viewAs = across && as ? findLocation(settings, as) : null;
   const own = findLocation(settings, viewer.location);
   if (viewAs || own) {
-    return <LocationOverview viewer={viewer} location={(viewAs ?? own)!} settings={settings} viewingAs={Boolean(viewAs && viewAs.name !== own?.name)} />;
+    return <LocationOverview viewer={viewer} location={(viewAs ?? own)!} settings={settings} viewingAs={Boolean(viewAs && viewAs.name !== own?.name)} notice={notice} error={error} />;
   }
 
-  const index = await getIndex();
+  const index = await getLibrary();
   const cats = categories(index);
   const orderLinks = settings.links.filter((l) => /order|shop/i.test(l.section)).slice(0, 2);
   const recent = recentAssets(index, 6);
   const month = currentMonth();
   const monthScripts = settings.scripts.filter((s) => s.month === month && !s.locations.length);
+  // HQ sees everything; anyone else without a location sees what's for everyone.
+  const news = across ? settings.announcements : newsFor(settings, null);
   const quickSearches = ["logo", "door hanger", "pergola", "yard sign"];
 
   return (
@@ -119,25 +126,7 @@ export default async function HomePage({ searchParams }: Props) {
         </div>
 
         <aside>
-          {settings.announcements.length > 0 && (
-            <section className="aside-block" aria-labelledby="news-heading">
-              <h2 id="news-heading">From the marketing team</h2>
-              <ul className="news">
-                {settings.announcements.slice(0, 4).map((a) => (
-                  <li key={`${a.date}-${a.title}`}>
-                    {a.date && !Number.isNaN(Date.parse(a.date)) ? <time dateTime={a.date}>{formatDate(`${a.date}T12:00:00`)}</time> : null}
-                    <h3>{a.title}</h3>
-                    <p>{a.message}</p>
-                    {a.url ? (
-                      <a href={a.url} target="_blank" rel="noreferrer">
-                        Read more
-                      </a>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <News items={news.slice(0, 4)} read={[]} canMark={false} />
 
           {recent.length > 0 && (
             <section className="aside-block" aria-labelledby="recent-heading">

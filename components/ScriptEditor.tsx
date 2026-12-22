@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { monthLabel } from "@/lib/months";
+import { BLANKS, fillText, hasBlanks } from "@/lib/script-fill";
 import type { Script } from "@/lib/types";
 import { SaveForm } from "./SaveForm";
 import { ScriptCopy } from "./ScriptCopy";
@@ -15,7 +16,7 @@ interface Props {
   editing: string;
   months: string[];
   /** Every active location, plus any the script already names. */
-  locations: { name: string; displayName: string }[];
+  locations: { name: string; displayName: string; town: string; neighborhood: string }[];
   cancelHref: string;
 }
 
@@ -43,6 +44,10 @@ export function ScriptEditor({ action, start, editing, months, locations, cancel
     length: start.length,
     exampleUrl: start.exampleUrl ?? "",
   });
+  const [example, setExample] = useState("");
+  const blanks = hasBlanks({ title: draft.title, script: draft.script, notes: [draft.notes] });
+  const place = locations.find((l) => l.name === example) ?? locations.find((l) => start.locations.includes(l.name)) ?? locations[0];
+  const fill = (text: string) => (place ? fillText(text, place) : text);
   const live = Boolean(editing) && !start.draft;
 
   return (
@@ -109,6 +114,16 @@ export function ScriptEditor({ action, start, editing, months, locations, cancel
           <p className="hint" id="s-script-hint">
             What to say on camera. Start a new line for each beat. {readingTime(draft.script)}
           </p>
+          <p className="hint">
+            {BLANKS.map(({ blank, means }, i) => (
+              <span key={blank}>
+                {i ? " " : "Fills itself in for each location: "}
+                <code>{blank}</code> becomes {means}
+                {i === BLANKS.length - 1 ? "." : ","}
+              </span>
+            ))}{" "}
+            They work in the title and filming tips too.
+          </p>
         </div>
         <div className="field">
           <label htmlFor="s-notes">How to film it</label>
@@ -138,12 +153,24 @@ export function ScriptEditor({ action, start, editing, months, locations, cancel
 
       <section className="script-preview" aria-label="Preview">
         <p className="ov-sub">What the location sees</p>
+        {blanks && locations.length > 0 && (
+          <p className="preview-as">
+            <label htmlFor="s-example-place">Filled in for</label>
+            <select id="s-example-place" value={place?.name ?? ""} onChange={(e) => setExample(e.target.value)}>
+              {locations.map((l) => (
+                <option key={l.name} value={l.name}>
+                  {l.displayName}
+                </option>
+              ))}
+            </select>
+          </p>
+        )}
         <div className="script-copy">
           <ScriptCopy
-            title={draft.title || "Your title"}
+            title={fill(draft.title) || "Your title"}
             length={draft.length}
-            script={draft.script.trim()}
-            notes={lines(draft.notes)}
+            script={fill(draft.script.trim())}
+            notes={lines(fill(draft.notes))}
             exampleUrl={/^https?:\/\//.test(draft.exampleUrl) ? draft.exampleUrl : undefined}
           />
         </div>

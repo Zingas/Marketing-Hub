@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ClipMedia } from "@/components/ClipMedia";
 import { Notice } from "@/components/Notice";
 import { formatBytes, formatDate } from "@/lib/assets";
-import { isDemo } from "@/lib/config";
 import { activeLocations, findLocation, locationHref } from "@/lib/locations";
 import { currentMonth, isMonth, monthLabel, nextMonth, prevMonth } from "@/lib/months";
-import { requireAdmin } from "@/lib/session";
+import { can } from "@/lib/permissions";
+import { requirePermission } from "@/lib/session";
 import { getSettingsForAdmin } from "@/lib/settings";
 import { loadClips } from "@/lib/social";
 import type { HubLocation, Script, Upload } from "@/lib/types";
-import { driveFolderLink, MAX_REVIEW_NOTE, uploadsEnabled } from "@/lib/uploads";
+import { canPlay, driveFolderLink, MAX_REVIEW_NOTE, uploadsEnabled } from "@/lib/uploads";
 import { reviewAction } from "./actions";
 
 export const metadata: Metadata = { title: "Video reviews" };
@@ -25,7 +26,7 @@ interface Row {
 }
 
 export default async function VideoReviewsPage({ searchParams }: Props) {
-  await requireAdmin();
+  const viewer = await requirePermission("review");
   const [params, settings] = await Promise.all([searchParams, getSettingsForAdmin()]);
   const month = isMonth(params.month) ? params.month : currentMonth();
   const only = findLocation(settings, params.location);
@@ -65,7 +66,8 @@ export default async function VideoReviewsPage({ searchParams }: Props) {
         <h1>Video reviews</h1>
         <p>
           Every location&rsquo;s clips for the month, script by script. Approve the keepers or ask for a reshoot with a short note; the location sees
-          your review under the clip on their Videos page.
+          your review under the clip on their Videos page. Approved clips go to <Link href="/editing">the editing board</Link>, and each reshoot gets
+          an email you can check before it goes out.
         </p>
       </div>
 
@@ -128,7 +130,6 @@ export default async function VideoReviewsPage({ searchParams }: Props) {
               <strong>{reshoot}</strong> reshoot requested
             </span>
           </p>
-          {isDemo && <p className="muted small">Demo mode: clips can&rsquo;t play here, but reviews save until the server restarts.</p>}
 
           {rows.map((row) => {
             const withClips = row.scripts.filter((s) => (row.uploads[s.id] ?? []).length > 0).length;
@@ -136,7 +137,7 @@ export default async function VideoReviewsPage({ searchParams }: Props) {
               <section key={row.location.name} className="review-location" aria-labelledby={`rv-${row.location.name}`}>
                 <div className="section-head">
                   <h2 id={`rv-${row.location.name}`}>
-                    <Link href={locationHref(row.location.name)}>Zinga&rsquo;s of {row.location.displayName}</Link>
+                    {can(viewer, "hq") ? <Link href={locationHref(row.location.name)}>Zinga&rsquo;s of {row.location.displayName}</Link> : <>Zinga&rsquo;s of {row.location.displayName}</>}
                   </h2>
                   <span className="muted small">
                     {row.scripts.length ? `${withClips} of ${row.scripts.length} scripts have clips` : "No scripts this month"}
@@ -163,20 +164,11 @@ export default async function VideoReviewsPage({ searchParams }: Props) {
                         <ul className="clip-grid">
                           {clips.map((clip) => (
                             <li key={clip.id} id={clip.id} className={`clip ${clip.review ?? "waiting"}`}>
-                              {!isDemo && clip.mimeType.startsWith("video/") ? (
-                                <video controls preload="none" src={`/api/admin/clips/${encodeURIComponent(clip.id)}`} />
-                              ) : !isDemo && clip.mimeType.startsWith("image/") ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img src={`/api/admin/clips/${encodeURIComponent(clip.id)}`} alt="" loading="lazy" />
-                              ) : (
-                                <div className="clip-placeholder" aria-hidden="true">
-                                  ▶
-                                </div>
-                              )}
+                              <ClipMedia file={clip} playable={canPlay(clip)} />
                               <div className="clip-info">
                                 <strong>{clip.name}</strong>
                                 <span className="muted small">
-                                  {[clip.uploadedBy, formatDate(clip.createdTime), formatBytes(clip.size)].filter(Boolean).join(" · ")}
+                                  {[clip.clip === "talking" ? "Talking head" : clip.clip === "broll" ? "B-roll" : null, clip.uploadedBy, formatDate(clip.createdTime), formatBytes(clip.size)].filter(Boolean).join(" · ")}
                                 </span>
                                 {clip.review && (
                                   <span className={`review-tag ${clip.review}`}>

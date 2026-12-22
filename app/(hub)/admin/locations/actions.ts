@@ -56,7 +56,7 @@ export async function setStatusAction(form: FormData) {
 export async function addPersonAction(form: FormData) {
   const location = await locationFrom(form);
   await attempt(locationHref(location.name), () =>
-    addPerson(location.name, { email: field(form, "email"), name: field(form, "personName"), position: field(form, "position") }),
+    addPerson(location.name, { email: field(form, "email"), name: field(form, "personName"), position: field(form, "position"), role: field(form, "role") }),
   );
 }
 
@@ -107,6 +107,10 @@ export async function docAction(form: FormData) {
   const fileId = field(form, "file");
   const op = field(form, "op");
   await attempt(locationHref(location.name), async () => {
+    if (op === "remove-shelf") {
+      if (!(await trashDoc(location.name, fileId, "shelf"))) throw new SheetWriteError("That file isn't on this location's shelf anymore.");
+      return "Took the file off the shelf. It's in the trash in Google Drive.";
+    }
     const ok =
       op === "remove"
         ? await trashDoc(location.name, fileId)

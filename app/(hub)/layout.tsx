@@ -1,19 +1,33 @@
+import { redirect } from "next/navigation";
 import { Header } from "@/components/Header";
 import { Sidebar } from "@/components/Sidebar";
 import { config, driveFolderUrl, isDemo } from "@/lib/config";
-import { categories, getIndex } from "@/lib/drive";
+import { categories } from "@/lib/drive";
+import { getLibrary } from "@/lib/library";
 import { findLocation, monthsFor } from "@/lib/locations";
 import { currentMonth, monthLabel } from "@/lib/months";
-import { requireViewer } from "@/lib/session";
+import { can, ROLE_LABELS, ROLES } from "@/lib/permissions";
+import { getRecordsOrEmpty } from "@/lib/records";
+import { getViewer } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
+import { switchDemoRole } from "./demo-role";
 
 // Every page depends on who is signed in and on live Drive data.
 export const dynamic = "force-dynamic";
 
+/** The frame around every page. Each page checks for itself that the person may see it. */
 export default async function HubLayout({ children }: { children: React.ReactNode }) {
-  const viewer = await requireViewer();
-  const admin = viewer.role === "admin";
-  const [settings, index] = await Promise.all([getSettings(), getIndex().catch(() => null)]);
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
+  const hub = can(viewer, "hub");
+  const hq = can(viewer, "hq");
+  const review = can(viewer, "review");
+  const [settings, index, records] = await Promise.all([
+    getSettings(),
+    hub ? getLibrary().catch(() => null) : null,
+    // The counts beside HQ's links can be a little behind.
+    review ? getRecordsOrEmpty(30_000) : null,
+  ]);
 
   const home = findLocation(settings, viewer.location);
   const thisMonth = currentMonth();
@@ -28,17 +42,36 @@ export default async function HubLayout({ children }: { children: React.ReactNod
     <>
       {isDemo && (
         <div className="demo-banner">
-          <div className="wrap">You&rsquo;re looking at sample content. Connect Google Drive to show your real files (see README).</div>
+          <div className="wrap">
+            <span>You&rsquo;re looking at sample content. Connect Google Drive to show your real files (see README).</span>
+            <form action={switchDemoRole}>
+              <label htmlFor="demo-role">Look around as</label>
+              <select id="demo-role" name="role" defaultValue={viewer.role} key={viewer.role}>
+                {ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+              <button type="submit">Switch</button>
+            </form>
+          </div>
         </div>
       )}
       <Header viewer={viewer} />
       <div className="hub-shell">
         <Sidebar
-          location={home ? { name: home.name, displayName: home.displayName || home.name } : null}
+          location={hub && home ? { name: home.name, displayName: home.displayName || home.name } : null}
           videoMonths={videoMonths}
           libraryFolders={libraryFolders}
-          admin={admin}
-          driveLink={admin && !isDemo && config.rootFolderId ? driveFolderUrl(config.rootFolderId) : null}
+          allowed={{ hub, hq, review, editing: can(viewer, "editing"), money: can(viewer, "money"), allLocations: can(viewer, "allLocations") }}
+          waiting={{
+            emails: hq ? (records?.outbox.filter((e) => e.status === "Waiting" || e.status === "Failed").length ?? 0) : 0,
+            requests: records?.requests.filter((r) => r.status === "New").length ?? 0,
+            access: hq ? (records?.access.filter((a) => a.status === "New").length ?? 0) : 0,
+            editing: records?.videos.filter((v) => v.stage === "Editing" && v.file).length ?? 0,
+          }}
+          driveLink={hq && !isDemo && config.rootFolderId ? driveFolderUrl(config.rootFolderId) : null}
         />
         <div className="hub-main">
           <main id="main">{children}</main>

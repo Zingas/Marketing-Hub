@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { AssetGrid } from "@/components/AssetGrid";
 import { SubfolderList } from "@/components/SubfolderList";
 import { isDemo } from "@/lib/config";
-import { breadcrumbs, getIndex } from "@/lib/drive";
+import { breadcrumbs } from "@/lib/drive";
+import { getLibrary, savedFiles } from "@/lib/library";
+import { can } from "@/lib/permissions";
 import { getViewer, requireViewer } from "@/lib/session";
 
 type Params = { params: Promise<{ folderId: string }>; searchParams: Promise<{ file?: string }> };
@@ -12,13 +14,13 @@ type Params = { params: Promise<{ folderId: string }>; searchParams: Promise<{ f
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!(await getViewer())) return { title: "Library" };
   const { folderId } = await params;
-  const folder = (await getIndex()).folders[folderId];
+  const folder = (await getLibrary()).folders[folderId];
   return { title: folder?.name ?? "Library" };
 }
 
 export default async function FolderPage({ params, searchParams }: Params) {
   const viewer = await requireViewer();
-  const [{ folderId }, { file }, index] = await Promise.all([params, searchParams, getIndex()]);
+  const [{ folderId }, { file }, index, saved] = await Promise.all([params, searchParams, getLibrary(), savedFiles(viewer)]);
   const folder = index.folders[folderId];
   if (!folder || folderId === index.rootId) notFound();
 
@@ -46,7 +48,7 @@ export default async function FolderPage({ params, searchParams }: Params) {
       <SubfolderList folders={subfolders} />
 
       {assets.length > 0 ? (
-        <AssetGrid assets={assets} filterable canStream={!isDemo} isAdmin={viewer.role === "admin"} initialFileId={file && index.assets[file]?.folderId === folderId ? file : undefined} />
+        <AssetGrid assets={assets} filterable canStream={!isDemo} isAdmin={can(viewer, "hq")} saved={saved} initialFileId={file && index.assets[file]?.folderId === folderId ? file : undefined} />
       ) : subfolders.length === 0 ? (
         <div className="empty">
           <h2>Nothing here yet</h2>

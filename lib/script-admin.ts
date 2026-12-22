@@ -79,8 +79,8 @@ function audience(settings: HubSettings, script: { locations: string[] }) {
   return script.locations.length ? script.locations : activeLocations(settings).map((l) => l.name);
 }
 
-/** Adds a script, or saves changes to the one `ref` names. */
-export async function saveScript(input: ScriptInput, ref: string) {
+/** Adds a script, or saves changes to the one `ref` names. Returns whether it was already published that month. */
+export async function saveScript(input: ScriptInput, ref: string): Promise<boolean> {
   const settings = await getSettingsFresh();
   checkLocations(settings, input.locations);
   const rows = await readRows(TABS.scripts);
@@ -88,7 +88,7 @@ export async function saveScript(input: ScriptInput, ref: string) {
 
   if (!ref) {
     await appendRow(TABS.scripts, toRow(input, folderFor(input.title, input.month, all)));
-    return;
+    return false;
   }
   const row = findRow(TABS.scripts, rows, ref);
   const old = all.find((s) => s.ref === ref);
@@ -102,6 +102,7 @@ export async function saveScript(input: ScriptInput, ref: string) {
     folder = folderFor(input.title, input.month, all.filter((s) => s !== old));
   }
   await updateRow(TABS.scripts, row.row, toRow(input, folder));
+  return !old.draft && old.month === input.month;
 }
 
 /** Rewrites a script as stored, with a different status. */
@@ -126,18 +127,18 @@ export async function deleteScript(ref: string) {
   await removeRecord(TABS.scripts, ref);
 }
 
-/** Publishes the drafts the person was looking at. Returns how many. */
-export async function publishDrafts(refs: string[]): Promise<number> {
+/** Publishes the drafts the person was looking at. */
+export async function publishDrafts(refs: string[]): Promise<Script[]> {
   const rows = await readRows(TABS.scripts);
   const all = parseScripts(rows.map((r) => r.values));
   const updates = refs.map((ref) => {
     const row = findRow(TABS.scripts, rows, ref);
     const script = all.find((s) => s.ref === ref)!;
     if (!script.script && !script.notes.length) throw new SheetWriteError(`"${script.title}" is empty. Write it or delete it, then publish the rest.`);
-    return { row: row.row, values: withStatus(row.values, script, false) };
+    return { script, row: row.row, values: withStatus(row.values, script, false) };
   });
   await updateRows(TABS.scripts, updates);
-  return updates.length;
+  return updates.map((u) => u.script);
 }
 
 /** Copies scripts into another month as drafts. A location sends every copy to just that location. */

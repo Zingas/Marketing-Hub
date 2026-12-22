@@ -11,6 +11,7 @@ import { formatPlanDate } from "@/lib/dates";
 import { docsEnabled, docsFolder, docsFolderLink, listDocs } from "@/lib/location-files";
 import { findLocation, isFor, peopleAt, planFor, scriptsFor } from "@/lib/locations";
 import { currentMonth, monthLabel, nextMonth } from "@/lib/months";
+import { ROLE_LABELS, worksAcrossLocations } from "@/lib/permissions";
 import { requireAdmin } from "@/lib/session";
 import { getSettingsForAdmin } from "@/lib/settings";
 import type { LocationDoc } from "@/lib/types";
@@ -54,6 +55,13 @@ export default async function LocationPage({ params, searchParams }: Props) {
       docsProblem = `Google Drive isn't responding right now.${error instanceof Error ? ` (${error.message.slice(0, 160)})` : ""}`;
     }
   }
+
+  const shelf = docsEnabled()
+    ? await listDocs(location.name, true, "shelf").catch((error) => {
+        console.error("Shelf unavailable:", error);
+        return null;
+      })
+    : [];
 
   const checklist = [
     { done: Boolean(location.launchDate), label: "Launch date set" },
@@ -112,7 +120,7 @@ export default async function LocationPage({ params, searchParams }: Props) {
                       <strong>{p.name || p.email}</strong>
                       <span className="muted small">
                         {p.email}
-                        {p.role === "admin" ? " · HQ admin" : ""}
+                         · {ROLE_LABELS[p.role]}
                       </span>
                     </span>
                     <form action={setPositionAction} className="inline-form">
@@ -135,7 +143,7 @@ export default async function LocationPage({ params, searchParams }: Props) {
                       <ConfirmButton
                         className="link-button danger"
                         message={
-                          p.role === "admin"
+                          worksAcrossLocations(p.role)
                             ? `Unlink ${p.email} from ${display}? They keep their HQ access.`
                             : `Remove ${p.email}? They won't be able to sign in to the hub anymore.`
                         }
@@ -166,12 +174,21 @@ export default async function LocationPage({ params, searchParams }: Props) {
                   <option>Team</option>
                 </select>
               </div>
+              <div className="field">
+                <label htmlFor="role">Access</label>
+                <select id="role" name="role" defaultValue="">
+                  <option value="">Usual for their position</option>
+                  <option value="franchisee">{ROLE_LABELS.franchisee}</option>
+                  <option value="manager">{ROLE_LABELS.manager}</option>
+                  <option value="viewer">{ROLE_LABELS.viewer}</option>
+                </select>
+              </div>
               <button type="submit" className="button">
                 Add person
               </button>
             </form>
             <p className="muted small">
-              They sign in with this exact Google account. Adding someone doesn&rsquo;t email them; let them know the hub address yourself.
+              Owners get the budget and plan documents. Team members get everything else for the location unless you pick something different. They sign in with this exact Google account. Adding someone doesn&rsquo;t email them; let them know the hub address yourself.
             </p>
           </section>
 
@@ -275,6 +292,44 @@ export default async function LocationPage({ params, searchParams }: Props) {
                   <p className="muted">No documents yet. Start with the year-one marketing plan.</p>
                 )}
                 <DocUploader location={location.name} />
+              </>
+            )}
+          </section>
+
+          <section className="ov-card" aria-labelledby="shelf-heading">
+            <h2 id="shelf-heading">Shelf</h2>
+            <p className="muted small">This location&rsquo;s own logo, wrap, sign and card files. They show above the shared library for everyone at the location.</p>
+            {shelf === null ? (
+              <p className="muted">Google Drive isn&rsquo;t responding. Reload in a minute.</p>
+            ) : (
+              <>
+                {shelf.length > 0 ? (
+                  <ul className="doc-admin">
+                    {shelf.map((d) => (
+                      <li key={d.id}>
+                        <span className="doc-name">
+                          <a href={`/api/locations/files/${encodeURIComponent(d.id)}?shelf=1&location=${encodeURIComponent(location.name)}&inline=1`} target="_blank" rel="noreferrer">
+                            {d.name}
+                          </a>
+                          <span className="muted small">{[formatBytes(d.size), `updated ${formatDate(d.modifiedTime)}`].filter(Boolean).join(" · ")}</span>
+                        </span>
+                        <span className="doc-ops">
+                          <form action={docAction}>
+                            <Hidden location={location.name} />
+                            <input type="hidden" name="file" value={d.id} />
+                            <input type="hidden" name="op" value="remove-shelf" />
+                            <ConfirmButton className="link-button danger" message={`Move ${d.name} to the trash in Google Drive?`}>
+                              Remove
+                            </ConfirmButton>
+                          </form>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="muted">Nothing on the shelf yet.</p>
+                )}
+                {docsEnabled() && <DocUploader location={location.name} shelf />}
               </>
             )}
           </section>

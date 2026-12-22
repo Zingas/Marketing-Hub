@@ -4,18 +4,21 @@ import { ConfirmButton } from "@/components/ConfirmButton";
 import { Notice } from "@/components/Notice";
 import { SaveForm } from "@/components/SaveForm";
 import { config } from "@/lib/config";
+import { formatPlanDate } from "@/lib/dates";
 import { allLocations, findLocation, locationHref } from "@/lib/locations";
+import { ROLE_HELP, ROLE_LABELS, ROLES, worksAcrossLocations, type Role } from "@/lib/permissions";
+import { getRecordsOrEmpty } from "@/lib/records";
 import { requireAdmin } from "@/lib/session";
 import { getSettingsForAdmin } from "@/lib/settings";
 import type { HubLocation, HubUser } from "@/lib/types";
 import { isFixedAdmin } from "@/lib/user-admin";
-import { deletePersonAction, savePersonAction } from "./actions";
+import { deletePersonAction, dismissAccessAction, letInAction, savePersonAction } from "./actions";
 
 export const metadata: Metadata = { title: "People" };
 
 type Props = { searchParams: Promise<{ q?: string; show?: string; notice?: string; error?: string }> };
 
-function PersonFields({ person, locations, id, fixed }: { person?: HubUser; locations: HubLocation[]; id: string; fixed?: boolean }) {
+function PersonFields({ person, locations, id, fixed, known }: { person?: HubUser; locations: HubLocation[]; id: string; fixed?: boolean; known?: { email: string; name: string } }) {
   return (
     <>
       <div className="field-row">
@@ -26,24 +29,27 @@ function PersonFields({ person, locations, id, fixed }: { person?: HubUser; loca
             name="email"
             type="email"
             required
-            readOnly={Boolean(person)}
-            defaultValue={person?.email ?? ""}
+            readOnly={Boolean(person ?? known)}
+            defaultValue={person?.email ?? known?.email ?? ""}
             placeholder="owner@example.com"
             autoComplete="off"
           />
-          <p className="hint">{person ? "To change the email, remove them and add the new one." : "The exact Google account they sign in with."}</p>
+          <p className="hint">{person ? "To change the email, remove them and add the new one." : known ? "Google confirmed this address is theirs." : "The exact Google account they sign in with."}</p>
         </div>
         <div className="field">
           <label htmlFor={`${id}-name`}>Name</label>
-          <input id={`${id}-name`} name="name" maxLength={80} defaultValue={person?.name ?? ""} placeholder="First Last" autoComplete="off" />
+          <input id={`${id}-name`} name="name" maxLength={80} defaultValue={person?.name ?? known?.name ?? ""} placeholder="First Last" autoComplete="off" />
         </div>
       </div>
       <div className="field-row three">
         <div className="field">
           <label htmlFor={`${id}-role`}>Access</label>
           <select id={`${id}-role`} name="role" defaultValue={fixed ? "admin" : (person?.role ?? "franchisee")}>
-            {!fixed && <option value="franchisee">Franchisee</option>}
-            <option value="admin">HQ admin</option>
+            {(fixed ? (["admin"] as const) : LISTED_ROLES).map((r) => (
+              <option key={r} value={r}>
+                {ROLE_LABELS[r]}
+              </option>
+            ))}
           </select>
         </div>
         <div className="field">
@@ -65,13 +71,13 @@ function PersonFields({ person, locations, id, fixed }: { person?: HubUser; loca
           </select>
         </div>
       </div>
-      <p className="hint spaced">
-        {fixed ? "This person is always an admin because of a setting in Vercel. " : ""}
-        HQ admins see and change everything in the hub, for every location. Franchisees see only their own location.
-      </p>
+      {fixed && <p className="hint spaced">This person is always an admin because of a setting in Vercel.</p>}
     </>
   );
 }
+
+/** Location people first, since that's who HQ adds most. */
+const LISTED_ROLES: Role[] = [...ROLES].sort((a, b) => Number(worksAcrossLocations(a)) - Number(worksAcrossLocations(b)));
 
 function findLocationName(locations: HubLocation[], name?: string) {
   return locations.find((l) => l.name.toLowerCase() === (name ?? "").toLowerCase())?.name ?? "";
@@ -79,10 +85,11 @@ function findLocationName(locations: HubLocation[], name?: string) {
 
 export default async function PeoplePage({ searchParams }: Props) {
   const me = await requireAdmin();
-  const [params, settings] = await Promise.all([searchParams, getSettingsForAdmin()]);
+  const [params, settings, records] = await Promise.all([searchParams, getSettingsForAdmin(), getRecordsOrEmpty()]);
+  const asking = records.access.filter((a) => a.status === "New");
   const locations = allLocations(settings);
   const q = (params.q ?? "").trim().toLowerCase();
-  const show = params.show === "admins" || params.show === "franchisees" ? params.show : "all";
+  const show = params.show === "hq" || params.show === "locations" ? params.show : "all";
 
   // Admins named in the HUB_ADMIN_EMAILS setting count even if no one added them here.
   const listed = settings.users.map<HubUser>((u) => (isFixedAdmin(u.email) ? { ...u, role: "admin" } : u));
@@ -90,9 +97,9 @@ export default async function PeoplePage({ searchParams }: Props) {
     .filter((e) => !listed.some((u) => u.email === e))
     .map<HubUser>((email) => ({ email, name: "", location: "", role: "admin", position: "" }));
   const everyone = [...listed, ...fixedOnly].sort(
-    (a, b) => (a.role === "admin" ? 0 : 1) - (b.role === "admin" ? 0 : 1) || a.location.localeCompare(b.location) || (a.name || a.email).localeCompare(b.name || b.email),
+    (a, b) => Number(worksAcrossLocations(b.role)) - Number(worksAcrossLocations(a.role)) || a.location.localeCompare(b.location) || (a.name || a.email).localeCompare(b.name || b.email),
   );
-  const matches = (u: HubUser, s: string) => s === "all" || (s === "admins") === (u.role === "admin");
+  const matches = (u: HubUser, s: string) => s === "all" || (s === "hq") === worksAcrossLocations(u.role);
   const people = everyone.filter((u) => matches(u, show) && (!q || `${u.name} ${u.email} ${u.location}`.toLowerCase().includes(q)));
 
   return (
@@ -107,6 +114,49 @@ export default async function PeoplePage({ searchParams }: Props) {
 
       <Notice notice={params.notice} error={params.error} />
 
+      {asking.length > 0 && (
+        <section className="ov-card" aria-labelledby="asking-heading">
+          <h2 id="asking-heading">Asking for access</h2>
+          <p className="muted small">These people tried to sign in and weren&rsquo;t on the list. Google confirmed each email address, but check that you know the person.</p>
+          <ul className="record-list">
+            {asking.map((a) => (
+              <li key={a.id}>
+                <div className="record">
+                  <span className="avatar" aria-hidden="true">
+                    {(a.name || a.email).slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="person">
+                    <strong>{a.name || a.email}</strong>
+                    <span className="muted small">
+                      {a.email}, asked {formatPlanDate(a.on)}
+                    </span>
+                    {a.note && <span className="record-text">&ldquo;{a.note}&rdquo;</span>}
+                  </span>
+                </div>
+                <details className="edit-row">
+                  <summary>
+                    Answer<span className="visually-hidden"> {a.name || a.email}</span>
+                  </summary>
+                  <SaveForm action={letInAction}>
+                    <input type="hidden" name="request" value={a.id} />
+                    <PersonFields id={`ask-${a.id}`} locations={locations} known={{ email: a.email, name: a.name }} />
+                    <button type="submit" className="button gold">
+                      Let them in
+                    </button>
+                  </SaveForm>
+                  <form action={dismissAccessAction} className="remove-form">
+                    <input type="hidden" name="request" value={a.id} />
+                    <ConfirmButton className="link-button danger" message={`Turn down ${a.email}? They aren't told, and they can ask again.`}>
+                      Turn it down
+                    </ConfirmButton>
+                  </form>
+                </details>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <details className="edit-panel" key={`add-${settings.users.length}`}>
         <summary>Add a person</summary>
         <SaveForm action={savePersonAction}>
@@ -118,13 +168,25 @@ export default async function PeoplePage({ searchParams }: Props) {
         </SaveForm>
       </details>
 
+      <details className="role-help">
+        <summary>What each kind of access can do</summary>
+        <dl>
+          {LISTED_ROLES.map((r) => (
+            <div key={r}>
+              <dt>{ROLE_LABELS[r]}</dt>
+              <dd>{ROLE_HELP[r]}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+
       <div className="toolbar">
         <nav className="filters" aria-label="Show">
           {(
             [
               ["all", "Everyone"],
-              ["admins", "HQ admins"],
-              ["franchisees", "Franchisees"],
+              ["hq", "HQ and editors"],
+              ["locations", "Locations"],
             ] as const
           ).map(([key, label]) => (
             <Link key={key} href={`/admin/people${key === "all" ? "" : `?show=${key}`}`} className="filter" aria-current={show === key ? "true" : undefined}>
@@ -163,13 +225,13 @@ export default async function PeoplePage({ searchParams }: Props) {
                     <span className="muted small">{p.email}</span>
                   </span>
                   <span className="record-meta">
-                    {p.role === "admin" && <span className="pill gold">HQ admin</span>}{" "}
+                    <span className={worksAcrossLocations(p.role) ? "pill gold" : "pill"}>{ROLE_LABELS[p.role]}</span>{" "}
                     {location ? (
                       <>
                         <Link href={locationHref(location.name)}>{location.displayName}</Link>
                         {p.position ? <span className="muted">, {p.position}</span> : null}
                       </>
-                    ) : p.role === "admin" ? null : (
+                    ) : worksAcrossLocations(p.role) ? null : (
                       <span className="warn">No location</span>
                     )}
                   </span>
