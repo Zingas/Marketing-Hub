@@ -16,6 +16,19 @@ export function nextMonth(month: string): string {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
 }
 
+/** "2027-01" → "2026-12" */
+export function prevMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+}
+
+/** Months to offer in a picker: last month through a year out, plus the one already chosen. */
+export function monthChoices(chosen: string): string[] {
+  const months = [prevMonth(currentMonth())];
+  while (months.length < 14) months.push(nextMonth(months[months.length - 1]));
+  return months.includes(chosen) ? months : [...months, chosen].sort();
+}
+
 export function isMonth(value: string | undefined): value is string {
   return !!value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
@@ -33,7 +46,7 @@ export function monthFolderName(month: string): string {
 }
 
 /**
- * Reads the Month column of the Scripts tab. Accepts "2026-11", "11/2026", "11/1/2026"
+ * Reads a stored month. Accepts "2026-11", "11/2026", "11/1/2026"
  * and "November 2026" (or "Nov 2026"), since Sheets reformats what people type.
  */
 export function parseMonth(raw: string): string | null {

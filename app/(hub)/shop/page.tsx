@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireViewer } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "Order & shop" };
 
 export default async function ShopPage() {
-  await requireViewer();
+  const viewer = await requireViewer();
   const { links } = await getSettings();
   const sections = [...new Set(links.map((l) => l.section))];
 
@@ -18,7 +19,7 @@ export default async function ShopPage() {
       {sections.length === 0 && (
         <div className="empty">
           <h2>No links yet</h2>
-          <p>Add rows to the Links tab of the hub settings sheet and they&rsquo;ll show up here.</p>
+          <p>{viewer.role === "admin" ? <Link href="/admin/links">Add the first one</Link> : "The marketing team hasn't added any yet."}</p>
         </div>
       )}
       {sections.map((section) => (

@@ -6,7 +6,7 @@ import { categories, getIndex, recentAssets } from "@/lib/drive";
 import { findLocation } from "@/lib/locations";
 import { currentMonth, monthLabel } from "@/lib/months";
 import { firstName, requireViewer } from "@/lib/session";
-import { getSettings } from "@/lib/settings";
+import { getSettings, getSettingsForAdmin } from "@/lib/settings";
 
 function greeting() {
   const hour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/New_York" }));
@@ -17,7 +17,7 @@ type Props = { searchParams: Promise<{ as?: string }> };
 
 export default async function HomePage({ searchParams }: Props) {
   const viewer = await requireViewer();
-  const [{ as }, settings] = await Promise.all([searchParams, getSettings()]);
+  const [{ as }, settings] = await Promise.all([searchParams, viewer.role === "admin" ? getSettingsForAdmin() : getSettings()]);
 
   // People with a location land on that location's page. HQ can look at any location's page with ?as=.
   const viewAs = viewer.role === "admin" && as ? findLocation(settings, as) : null;
@@ -31,7 +31,7 @@ export default async function HomePage({ searchParams }: Props) {
   const orderLinks = settings.links.filter((l) => /order|shop/i.test(l.section)).slice(0, 2);
   const recent = recentAssets(index, 6);
   const month = currentMonth();
-  const monthScripts = settings.scripts.filter((s) => s.month === month && !s.location);
+  const monthScripts = settings.scripts.filter((s) => s.month === month && !s.locations.length);
   const quickSearches = ["logo", "door hanger", "pergola", "yard sign"];
 
   return (

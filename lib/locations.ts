@@ -1,7 +1,7 @@
 import { currentMonth } from "./months";
 import type { HubLocation, HubSettings, HubUser, PlanItem, Script } from "./types";
 
-// Locations come from the Locations tab, plus any location named on the Users tab that
+// Locations come from the Locations tab, plus any location a person is linked to that
 // isn't on it yet, so people added before the Locations tab existed keep working.
 
 export function allLocations(settings: HubSettings): HubLocation[] {
@@ -51,16 +51,20 @@ export function planFor(settings: HubSettings, name: string): { stats: PlanItem[
   };
 }
 
-/** Scripts written for this location (or for every location) in a month. */
-export function scriptsFor(settings: HubSettings, location: string, month: string): Script[] {
+/** Whether a script was written for this location (or for every location). */
+export function isFor(script: Script, location: string): boolean {
   const key = location.toLowerCase();
-  return settings.scripts.filter((s) => s.month === month && (!s.location || s.location.toLowerCase() === key));
+  return !script.locations.length || script.locations.some((l) => l.toLowerCase() === key);
+}
+
+/** Published scripts written for this location (or for every location) in a month. */
+export function scriptsFor(settings: HubSettings, location: string, month: string): Script[] {
+  return settings.scripts.filter((s) => s.month === month && isFor(s, location));
 }
 
 /** Every month with scripts for this location, plus the current month, oldest first. */
 export function monthsFor(settings: HubSettings, location: string): string[] {
-  const key = location.toLowerCase();
-  const months = settings.scripts.filter((s) => !s.location || s.location.toLowerCase() === key).map((s) => s.month);
+  const months = settings.scripts.filter((s) => isFor(s, location)).map((s) => s.month);
   return [...new Set([...months, currentMonth()])].sort();
 }
 

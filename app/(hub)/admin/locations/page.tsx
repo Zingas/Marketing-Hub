@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { config, isDemo, sheetUrl } from "@/lib/config";
 import { formatPlanDate } from "@/lib/dates";
 import { docsEnabled, listDocs } from "@/lib/location-files";
 import { allLocations, locationHref, peopleAt, scriptsFor } from "@/lib/locations";
 import { currentMonth, monthLabel, nextMonth } from "@/lib/months";
 import { requireAdmin } from "@/lib/session";
-import { getSettings } from "@/lib/settings";
+import { getSettingsForAdmin } from "@/lib/settings";
 import { Notice } from "@/components/Notice";
 
 export const metadata: Metadata = { title: "Locations" };
@@ -17,7 +16,7 @@ const STATUS_FILTERS = ["All", "Pre-launch", "Open", "Archived"] as const;
 
 export default async function LocationsPage({ searchParams }: Props) {
   await requireAdmin();
-  const [params, settings] = await Promise.all([searchParams, getSettings()]);
+  const [params, settings] = await Promise.all([searchParams, getSettingsForAdmin()]);
   const q = (params.q ?? "").trim().toLowerCase();
   const status = STATUS_FILTERS.find((s) => s === params.status) ?? "All";
   const month = currentMonth();
@@ -140,12 +139,6 @@ export default async function LocationsPage({ searchParams }: Props) {
           </table>
         </div>
       )}
-
-      <p className="muted small table-foot">
-        Locations, people and scripts are stored in the{" "}
-        {config.settingsSheetId && !isDemo ? <a href={sheetUrl(config.settingsSheetId)}>settings sheet</a> : "settings sheet"} (Locations, Users and
-        Scripts tabs). Changes made there show up here within a few minutes.
-      </p>
     </div>
   );
 }

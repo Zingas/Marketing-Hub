@@ -1,93 +1,164 @@
 import "server-only";
 import { config, isDemo } from "./config";
+import { demoTab } from "./demo-sheet";
 import { googleJson } from "./google";
 import { invalidateSettings } from "./settings";
+import { normalizeRow, rowRef, type Tab } from "./tabs";
 
-// Writes to the settings sheet, for the admin Locations pages. The service account needs
-// Editor access to the sheet for these (Viewer is enough for everything else).
+// Saves the hub's records. They're kept in the settings sheet, which the service account
+// needs Editor access to. In demo mode they're kept in memory.
 
 const SHEETS = "https://sheets.googleapis.com/v4/spreadsheets";
 const JSON_HEADERS = { "Content-Type": "application/json; charset=UTF-8" };
 
-export interface Tab {
-  title: string;
-  headers: readonly string[];
-}
-
+/** A problem worth showing to the person as written. */
 export class SheetWriteError extends Error {}
 
+export interface Row {
+  /** The sheet row number (2 is the first data row). */
+  row: number;
+  values: string[];
+}
+
 function sheetId() {
-  if (isDemo) throw new SheetWriteError("Changes can't be saved in demo mode. Connect the settings sheet first (see README).");
   if (!config.settingsSheetId) throw new SheetWriteError("HUB_SETTINGS_SHEET_ID is not set.");
   return config.settingsSheetId;
 }
 
-const range = (tab: Tab, a1: string) => encodeURIComponent(`'${tab.title.replace(/'/g, "''")}'!${a1}`);
+const range = (tab: Tab, a1: string) => `'${tab.title.replace(/'/g, "''")}'!${a1}`;
 const lastColumn = (tab: Tab) => String.fromCharCode(64 + tab.headers.length);
+const rowRange = (tab: Tab, row: number) => range(tab, `A${row}:${lastColumn(tab)}${row}`);
 
-async function call<T>(url: string, init: RequestInit = {}): Promise<T> {
+async function call<T>(path: string, body?: unknown, method = "POST"): Promise<T> {
+  const init = body === undefined ? {} : { method, headers: JSON_HEADERS, body: JSON.stringify(body) };
   try {
-    return await googleJson<T>(url, init, "write");
+    return await googleJson<T>(`${SHEETS}/${sheetId()}${path}`, init, "write");
   } catch (error) {
+    ready.clear();
     const text = String(error);
-    if (text.includes(" 403 ")) {
-      throw new SheetWriteError("The hub can't edit the settings sheet. Share the sheet with the service account as Editor (README → Setup).");
+    if (text.includes("Google API 403 ")) {
+      throw new SheetWriteError("The hub can't save because it can't edit its settings sheet. Share the sheet with the service account as Editor (README → Setup).");
     }
+    if (text.includes("Google API 429 ")) throw new SheetWriteError("Google is asking the hub to slow down. Wait a minute and try again.");
     throw error;
   }
 }
 
-/** The tab's numeric id, creating the tab with its header row if it isn't there yet. */
+/** Tabs this copy of the hub has already checked, with their numeric ids. */
+const ready = new Map<string, number>();
+
+/** The tab's numeric id. Makes the tab, or adds columns the hub needs, if they aren't there yet. */
 async function ensureTab(tab: Tab): Promise<number> {
-  const id = sheetId();
-  const meta = await call<{ sheets: { properties: { sheetId: number; title: string } }[] }>(`${SHEETS}/${id}?fields=sheets.properties(sheetId,title)`);
-  const found = meta.sheets.find((s) => s.properties.title === tab.title);
-  if (found) return found.properties.sheetId;
-  const added = await call<{ replies: { addSheet: { properties: { sheetId: number } } }[] }>(`${SHEETS}/${id}:batchUpdate`, {
-    method: "POST",
-    headers: JSON_HEADERS,
-    body: JSON.stringify({ requests: [{ addSheet: { properties: { title: tab.title } } }] }),
-  });
-  await call(`${SHEETS}/${id}/values/${range(tab, "A1")}?valueInputOption=RAW`, {
-    method: "PUT",
-    headers: JSON_HEADERS,
-    body: JSON.stringify({ values: [tab.headers] }),
-  });
-  return added.replies[0].addSheet.properties.sheetId;
+  const known = ready.get(tab.title);
+  if (known !== undefined) return known;
+
+  const meta = await call<{ sheets: { properties: { sheetId: number; title: string; gridProperties: { columnCount: number } } }[] }>(
+    "?fields=sheets.properties(sheetId,title,gridProperties.columnCount)",
+  );
+  const found = meta.sheets.find((s) => s.properties.title === tab.title)?.properties;
+  let id: number;
+  if (!found) {
+    const added = await call<{ replies: { addSheet: { properties: { sheetId: number } } }[] }>(":batchUpdate", {
+      requests: [{ addSheet: { properties: { title: tab.title, gridProperties: { frozenRowCount: 1 } } } }],
+    });
+    id = added.replies[0].addSheet.properties.sheetId;
+  } else {
+    id = found.sheetId;
+    const missing = tab.headers.length - found.gridProperties.columnCount;
+    if (missing > 0) await call(":batchUpdate", { requests: [{ appendDimension: { sheetId: id, dimension: "COLUMNS", length: missing } }] });
+  }
+
+  const header = range(tab, `A1:${lastColumn(tab)}1`);
+  const current = await call<{ values?: string[][] }>(`/values/${encodeURIComponent(header)}`);
+  const cells = normalizeRow(tab, current.values?.[0] ?? []);
+  if (cells.some((c) => !c)) {
+    await call(`/values/${encodeURIComponent(header)}?valueInputOption=RAW`, { values: [cells.map((c, i) => c || tab.headers[i])] }, "PUT");
+  }
+  ready.set(tab.title, id);
+  return id;
 }
 
-/** Every data row of a tab, read fresh. `row` is the sheet row number (2 is the first data row). */
-export async function readRows(tab: Tab): Promise<{ row: number; values: string[] }[]> {
-  await ensureTab(tab);
-  const data = await call<{ values?: string[][] }>(`${SHEETS}/${sheetId()}/values/${range(tab, `A2:${lastColumn(tab)}`)}`);
-  return (data.values ?? []).map((values, i) => ({ row: i + 2, values: values.map((v) => (v ?? "").trim()) }));
+/** Every data row of a tab, read fresh. */
+export async function readRows(tab: Tab): Promise<Row[]> {
+  let rows: string[][];
+  if (isDemo) {
+    rows = demoTab(tab);
+  } else {
+    await ensureTab(tab);
+    const data = await call<{ values?: string[][] }>(`/values/${encodeURIComponent(range(tab, `A2:${lastColumn(tab)}`))}`);
+    rows = data.values ?? [];
+  }
+  return rows.map((values, i) => ({ row: i + 2, values: normalizeRow(tab, values) }));
 }
 
-export async function appendRow(tab: Tab, values: string[]) {
-  await ensureTab(tab);
-  await call(`${SHEETS}/${sheetId()}/values/${range(tab, "A1")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
-    method: "POST",
-    headers: JSON_HEADERS,
-    body: JSON.stringify({ values: [values] }),
-  });
+export async function appendRows(tab: Tab, rows: string[][]) {
+  if (!rows.length) return;
+  const values = rows.map((r) => normalizeRow(tab, r));
+  if (isDemo) {
+    demoTab(tab).push(...values);
+  } else {
+    await ensureTab(tab);
+    await call(`/values/${encodeURIComponent(range(tab, `A1:${lastColumn(tab)}1`))}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { values });
+  }
   invalidateSettings();
 }
 
-export async function updateRow(tab: Tab, row: number, values: string[]) {
-  await call(`${SHEETS}/${sheetId()}/values/${range(tab, `A${row}:${lastColumn(tab)}${row}`)}?valueInputOption=RAW`, {
-    method: "PUT",
-    headers: JSON_HEADERS,
-    body: JSON.stringify({ values: [values] }),
-  });
+export function appendRow(tab: Tab, values: string[]) {
+  return appendRows(tab, [values]);
+}
+
+/** Rewrites several rows in one request, so they all change or none do. */
+export async function updateRows(tab: Tab, rows: Row[]) {
+  if (!rows.length) return;
+  if (isDemo) {
+    for (const r of rows) demoTab(tab)[r.row - 2] = normalizeRow(tab, r.values);
+  } else {
+    await call("/values:batchUpdate", {
+      valueInputOption: "RAW",
+      data: rows.map((r) => ({ range: rowRange(tab, r.row), values: [normalizeRow(tab, r.values)] })),
+    });
+  }
   invalidateSettings();
+}
+
+export function updateRow(tab: Tab, row: number, values: string[]) {
+  return updateRows(tab, [{ row, values }]);
 }
 
 export async function deleteRow(tab: Tab, row: number) {
-  const tabId = await ensureTab(tab);
-  await call(`${SHEETS}/${sheetId()}:batchUpdate`, {
-    method: "POST",
-    headers: JSON_HEADERS,
-    body: JSON.stringify({ requests: [{ deleteDimension: { range: { sheetId: tabId, dimension: "ROWS", startIndex: row - 1, endIndex: row } } }] }),
-  });
+  if (isDemo) {
+    demoTab(tab).splice(row - 2, 1);
+  } else {
+    const id = await ensureTab(tab);
+    await call(":batchUpdate", { requests: [{ deleteDimension: { range: { sheetId: id, dimension: "ROWS", startIndex: row - 1, endIndex: row } } }] });
+  }
   invalidateSettings();
+}
+
+// ---- Editing a record the person has open ------------------------------------------
+
+export function findRow(tab: Tab, rows: Row[], ref: string): Row {
+  const found = rows.find((r) => rowRef(tab, r.values) === ref);
+  if (!found) throw new SheetWriteError("Someone changed or removed this since you opened it. Reload the page to see the latest version.");
+  return found;
+}
+
+/** Adds a record, or replaces the one `ref` names. */
+export async function saveRecord(tab: Tab, ref: string, values: string[]) {
+  if (!ref) return appendRow(tab, values);
+  await updateRow(tab, findRow(tab, await readRows(tab), ref).row, values);
+}
+
+export async function removeRecord(tab: Tab, ref: string) {
+  await deleteRow(tab, findRow(tab, await readRows(tab), ref).row);
+}
+
+/** Trades two records' places, for moving something up or down a list. */
+export async function swapRecords(tab: Tab, a: string, b: string) {
+  const rows = await readRows(tab);
+  const [x, y] = [findRow(tab, rows, a), findRow(tab, rows, b)];
+  await updateRows(tab, [
+    { row: x.row, values: y.values },
+    { row: y.row, values: x.values },
+  ]);
 }

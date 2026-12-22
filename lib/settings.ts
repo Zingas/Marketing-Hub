@@ -1,44 +1,15 @@
 import "server-only";
 import { config, isDemo } from "./config";
 import { parseDate } from "./dates";
-import { demoSettings } from "./demo";
+import { demoTab } from "./demo-sheet";
 import { googleJson } from "./google";
 import { parseScripts } from "./scripts-parse";
+import { rowRef, TABS, type Tab, type TabKey } from "./tabs";
 import type { Announcement, HubLink, HubLocation, HubSettings, HubUser, LocationStatus, PlanItem } from "./types";
-
-// The settings sheet's tabs. Row 1 of each is a header row and is skipped.
-//   Links:          Section | Title | Description | URL | Button label
-//   Announcements:  Date | Title | Message | Link (optional)
-//   Users:          Email | Name | Location | Role (admin or franchisee) | Position (Owner or Team)
-//   Scripts:        Month | Title | Script | Filming notes | Length | Example link | Location
-//   Locations:      Location | Display name | Launch date | Territory | Status
-//   Location plan:  Location | Kind (stat, milestone or phase) | Date | Label | Value | Note
-export const TABS = {
-  users: { title: "Users", headers: ["Email", "Name", "Location", "Role", "Position"] },
-  scripts: { title: "Scripts", headers: ["Month", "Title", "Script", "Filming notes", "Length", "Example link", "Location"] },
-  locations: { title: "Locations", headers: ["Location", "Display name", "Launch date", "Territory", "Status"] },
-  plan: { title: "Location plan", headers: ["Location", "Kind", "Date", "Label", "Value", "Note"] },
-} as const;
-
-const RANGES = ["Links!A2:E", "Announcements!A2:D", `${TABS.users.title}!A2:E`];
 
 type Rows = string[][];
 
 const clean = (rows: Rows | undefined) => (rows ?? []).map((row) => row.map((c) => (c ?? "").trim()));
-
-/** Optional tabs are read on their own, so a sheet without one still loads everything else. */
-async function loadOptional(range: string): Promise<Rows> {
-  try {
-    const data = await googleJson<{ values?: Rows }>(
-      `https://sheets.googleapis.com/v4/spreadsheets/${config.settingsSheetId}/values/${encodeURIComponent(range)}`,
-    );
-    return clean(data.values);
-  } catch (error) {
-    // A missing tab is normal until someone adds it.
-    if (!String(error).includes("Unable to parse range")) console.warn(`Couldn't read ${range} from the settings sheet:`, error);
-    return [];
-  }
-}
 
 export function parseStatus(raw: string | undefined): LocationStatus {
   const s = (raw ?? "").toLowerCase();
@@ -77,60 +48,126 @@ export function parsePlan(rows: Rows): PlanItem[] {
     .flatMap<PlanItem>(([location, kind, date, label, value, note]) => {
       const k = kind.toLowerCase();
       if (k !== "stat" && k !== "milestone" && k !== "phase") return [];
-      return [{ location, kind: k, date: parseDate(date), label, value: value ?? "", note: note ?? "" }];
+      return [{ location, kind: k, date: parseDate(date), label, value: value ?? "", note: note ?? "", ref: rowRef(TABS.plan, [location, kind, date, label, value, note]) }];
     });
 }
 
-let cached: { at: number; settings: HubSettings } | null = null;
-
-async function load(): Promise<HubSettings> {
-  const params = new URLSearchParams();
-  for (const r of RANGES) params.append("ranges", r);
-  const [data, scripts, locations, plan] = await Promise.all([
-    googleJson<{ valueRanges: { values?: Rows }[] }>(
-      `https://sheets.googleapis.com/v4/spreadsheets/${config.settingsSheetId}/values:batchGet?${params}`,
-    ),
-    loadOptional(`${TABS.scripts.title}!A2:G`),
-    loadOptional(`${TABS.locations.title}!A2:E`),
-    loadOptional(`'${TABS.plan.title}'!A2:F`),
-  ]);
-  const [links, announcements, users] = data.valueRanges.map((r) => clean(r.values));
-
-  return {
-    links: links
-      .filter((r) => r[1] && r[3])
-      .map<HubLink>(([section, title, description, url, buttonLabel]) => ({
+export function parseLinks(rows: Rows): HubLink[] {
+  return rows
+    .filter((r) => r[1] && r[3])
+    .map<HubLink>((row) => {
+      const [section, title, description, url, buttonLabel] = row;
+      return {
         section: section || "Links",
         title,
         description: description ?? "",
         url,
         buttonLabel: buttonLabel || `Open ${title}`,
-      })),
-    announcements: announcements
-      .filter((r) => r[1])
-      .map<Announcement>(([date, title, message, url]) => ({ date, title, message: message ?? "", url: url || undefined }))
-      .sort((a, b) => Date.parse(b.date || "0") - Date.parse(a.date || "0")),
-    users: parseUsers(users),
-    scripts: parseScripts(scripts),
-    locations: parseLocations(locations),
-    plan: parsePlan(plan),
+        ref: rowRef(TABS.links, row),
+      };
+    });
+}
+
+export function parseAnnouncements(rows: Rows): Announcement[] {
+  return rows
+    .filter((r) => r[1])
+    .map<Announcement>((row) => {
+      const [date, title, message, url] = row;
+      return { date: parseDate(date), title, message: message ?? "", url: url || undefined, ref: rowRef(TABS.announcements, row) };
+    })
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function parseAll(rows: Record<TabKey, Rows>): HubSettings {
+  const scripts = parseScripts(rows.scripts);
+  return {
+    links: parseLinks(rows.links),
+    announcements: parseAnnouncements(rows.announcements),
+    users: parseUsers(rows.users),
+    scripts: scripts.filter((s) => !s.draft),
+    allScripts: scripts,
+    locations: parseLocations(rows.locations),
+    plan: parsePlan(rows.plan),
   };
 }
 
-const EMPTY: HubSettings = { links: [], announcements: [], users: [], scripts: [], locations: [], plan: [] };
+const KEYS = Object.keys(TABS) as TabKey[];
+const TITLES_MS = 60_000;
+let titles: { at: number; names: Set<string> } | null = null;
 
-export async function getSettings(): Promise<HubSettings> {
-  if (isDemo) return demoSettings;
+async function tabTitles(): Promise<Set<string>> {
+  if (titles && Date.now() - titles.at < TITLES_MS) return titles.names;
+  const meta = await googleJson<{ sheets: { properties: { title: string } }[] }>(
+    `https://sheets.googleapis.com/v4/spreadsheets/${config.settingsSheetId}?fields=sheets.properties.title`,
+  );
+  titles = { at: Date.now(), names: new Set(meta.sheets.map((s) => s.properties.title)) };
+  return titles.names;
+}
+
+/** Reads every tab that exists in one request. The hub makes a missing tab the first time it saves to it. */
+async function load(): Promise<HubSettings> {
+  const rows = Object.fromEntries(KEYS.map((k) => [k, [] as Rows])) as Record<TabKey, Rows>;
+  if (isDemo) {
+    for (const k of KEYS) rows[k] = clean(demoTab(TABS[k]));
+    return parseAll(rows);
+  }
+  const names = await tabTitles();
+  const present = KEYS.filter((k) => names.has(TABS[k].title));
+  if (!present.length) return parseAll(rows);
+  const params = new URLSearchParams();
+  for (const k of present) {
+    const tab: Tab = TABS[k];
+    params.append("ranges", `'${tab.title}'!A2:${String.fromCharCode(64 + tab.headers.length)}`);
+  }
+  const data = await googleJson<{ valueRanges: { values?: Rows }[] }>(
+    `https://sheets.googleapis.com/v4/spreadsheets/${config.settingsSheetId}/values:batchGet?${params}`,
+  );
+  present.forEach((k, i) => (rows[k] = clean(data.valueRanges[i].values)));
+  return parseAll(rows);
+}
+
+const EMPTY: HubSettings = { links: [], announcements: [], users: [], scripts: [], allScripts: [], locations: [], plan: [] };
+
+let cached: { at: number; settings: HubSettings } | null = null;
+let loading: Promise<HubSettings> | null = null;
+
+export async function getSettings(maxAgeMs = config.cacheSeconds * 1000): Promise<HubSettings> {
+  if (isDemo) return load();
   if (!config.settingsSheetId) return EMPTY;
-  if (cached && Date.now() - cached.at < config.cacheSeconds * 1000) return cached.settings;
-  const settings = await load();
-  cached = { at: Date.now(), settings };
-  return settings;
+  if (cached && Date.now() - cached.at < maxAgeMs) return cached.settings;
+  if (loading) return loading;
+  const mine = load().then(
+    (settings) => {
+      // Skip caching if something was saved while this was loading.
+      if (loading === mine) {
+        cached = { at: Date.now(), settings };
+        loading = null;
+      }
+      return settings;
+    },
+    (error) => {
+      if (loading === mine) loading = null;
+      titles = null;
+      throw error;
+    },
+  );
+  loading = mine;
+  return mine;
+}
+
+/**
+ * For HQ's pages. The hub runs as several copies, each with its own cache, so HQ gets a
+ * near-live read: a change saved through one copy shows on the next page whichever copy serves it.
+ */
+export function getSettingsForAdmin(): Promise<HubSettings> {
+  return getSettings(3_000);
 }
 
 /** Drops the cached copy, so the next read sees changes the hub just wrote. */
 export function invalidateSettings() {
   cached = null;
+  loading = null;
+  titles = null;
 }
 
 /** Settings read fresh, for sign-in checks, so a newly added user can log in right away. */

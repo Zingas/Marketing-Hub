@@ -1,8 +1,8 @@
 // Sample content for running the hub without Google credentials (HUB_DEMO=1).
 // The folders mirror the real "Marketing Hub" folder in Drive; the files are made up.
 import { extensionOf, kindOf } from "./assets";
-import { parseScripts } from "./scripts-parse";
-import type { Asset, Folder, HubIndex, HubSettings } from "./types";
+import type { TabKey } from "./tabs";
+import type { Asset, Folder, HubIndex } from "./types";
 
 type Tree = { name: string; description?: string; files?: string[]; folders?: Tree[] };
 
@@ -193,7 +193,7 @@ export const SAMPLE_SCRIPT_ROWS: string[][] = [
     "Pick a project you have good photos or video of.\nFilm yourself telling the story in one take, under a minute.\nUpload the project photos and clips too.",
     "45 to 60 seconds",
   ],
-  // Written for one location: only Vero Beach sees these (the Location column).
+  // Written for one location: only Vero Beach sees these (the Location cell).
   [
     "2027-01",
     "We open March 1",
@@ -214,63 +214,51 @@ export const SAMPLE_SCRIPT_ROWS: string[][] = [
   ],
 ];
 
-export const demoSettings: HubSettings = {
+/** Sample records, in the same shape as the settings sheet's tabs (see lib/tabs.ts). */
+export const DEMO_ROWS: Record<TabKey, string[][]> = {
   links: [
-    {
-      section: "Order & shop",
-      title: "Order print",
-      description: "Door hangers, yard signs, business cards and other marketing material, through the Zinga's Vistaprint store.",
-      url: "https://zingas.ourproshop.com",
-      buttonLabel: "Open the print store",
-    },
-    {
-      section: "Order & shop",
-      title: "Shop apparel",
-      description: "Branded apparel and merchandise for your team, home shows and events.",
-      url: "https://zingas.istoremerch.com/index.jsf",
-      buttonLabel: "Open the merch store",
-    },
+    [
+      "Order & shop",
+      "Order print",
+      "Door hangers, yard signs, business cards and other marketing material, through the Zinga's Vistaprint store.",
+      "https://zingas.ourproshop.com",
+      "Open the print store",
+    ],
+    [
+      "Order & shop",
+      "Shop apparel",
+      "Branded apparel and merchandise for your team, home shows and events.",
+      "https://zingas.istoremerch.com/index.jsf",
+      "Open the merch store",
+    ],
   ],
   announcements: [
-    {
-      date: "2026-10-27",
-      title: "Fall outdoor catalog is live",
-      message: "The 2026 outdoor catalog is in Print → Brochures & Catalogs and in the print store.",
-    },
-    {
-      date: "2026-10-20",
-      title: "November social posts are ready",
-      message: "Two posts and captions for November are in Social Media. Post the patio one first.",
-    },
-    {
-      date: "2026-10-06",
-      title: "New Florida job photos",
-      message: "New louvered pergola and screen photos from the Vero Beach shoot are in Photos.",
-    },
+    ["2026-10-27", "Fall outdoor catalog is live", "The 2026 outdoor catalog is in Print → Brochures & Catalogs and in the print store."],
+    ["2026-10-20", "November social posts are ready", "Two posts and captions for November are in Social Media. Post the patio one first."],
+    ["2026-10-06", "New Florida job photos", "New louvered pergola and screen photos from the Vero Beach shoot are in Photos."],
   ],
   users: [
-    { email: "demo@zingashome.com", name: "Alex Rivera", location: "Vero Beach, FL", role: "admin", position: "Owner" },
-    { email: "office.verobeach@example.com", name: "Casey Morgan", location: "Vero Beach, FL", role: "franchisee", position: "Team" },
-    { email: "owner.nashville@example.com", name: "Sam Carter", location: "Nashville, TN", role: "franchisee", position: "Owner" },
-    { email: "owner.omaha@example.com", name: "Jordan Lee", location: "Omaha, NE", role: "franchisee", position: "Owner" },
+    ["demo@zingashome.com", "Alex Rivera", "Vero Beach, FL", "admin", "Owner"],
+    ["office.verobeach@example.com", "Casey Morgan", "Vero Beach, FL", "franchisee", "Team"],
+    ["owner.nashville@example.com", "Sam Carter", "Nashville, TN", "franchisee", "Owner"],
+    ["owner.omaha@example.com", "Jordan Lee", "Omaha, NE", "franchisee", "Owner"],
   ],
-  scripts: parseScripts(SAMPLE_SCRIPT_ROWS),
-  // Sample locations and plan rows, so the location pages have something to show.
+  scripts: SAMPLE_SCRIPT_ROWS,
   locations: [
-    { name: "Vero Beach, FL", displayName: "Vero Beach", launchDate: "2027-03-01", territory: "2 territories · 18 ZIPs", status: "Pre-launch" },
-    { name: "Nashville, TN", displayName: "Nashville", launchDate: "2026-04-06", territory: "1 territory · 11 ZIPs", status: "Open" },
-    { name: "Omaha, NE", displayName: "Omaha", launchDate: "2026-09-14", territory: "1 territory · 9 ZIPs", status: "Open" },
+    ["Vero Beach, FL", "Vero Beach", "2027-03-01", "2 territories · 18 ZIPs", "Pre-launch"],
+    ["Nashville, TN", "Nashville", "2026-04-06", "1 territory · 11 ZIPs", "Open"],
+    ["Omaha, NE", "Omaha", "2026-09-14", "1 territory · 9 ZIPs", "Open"],
   ],
   plan: [
-    { location: "Vero Beach, FL", kind: "stat", date: "", label: "Launch budget", value: "$60,000", note: "February 15 through May" },
-    { location: "Vero Beach, FL", kind: "stat", date: "", label: "Appointment goal", value: "240", note: "Year one" },
-    { location: "Vero Beach, FL", kind: "stat", date: "", label: "Owner households", value: "148,000", note: "Across your 18 ZIPs" },
-    { location: "Vero Beach, FL", kind: "phase", date: "2026-12-01", label: "Pre-launch", value: "", note: "" },
-    { location: "Vero Beach, FL", kind: "phase", date: "2027-02-15", label: "Launch window", value: "", note: "" },
-    { location: "Vero Beach, FL", kind: "phase", date: "2027-06-01", label: "Steady months", value: "", note: "" },
-    { location: "Vero Beach, FL", kind: "phase", date: "2028-02-29", label: "End", value: "", note: "" },
-    { location: "Vero Beach, FL", kind: "milestone", date: "2027-02-15", label: "Paid media goes live.", value: "", note: "" },
-    { location: "Vero Beach, FL", kind: "milestone", date: "2027-03-01", label: "Launch day. HQ is in market with you for training.", value: "", note: "" },
-    { location: "Vero Beach, FL", kind: "milestone", date: "2027-06-01", label: "Monthly budget begins.", value: "", note: "" },
+    ["Vero Beach, FL", "stat", "", "Launch budget", "$60,000", "February 15 through May"],
+    ["Vero Beach, FL", "stat", "", "Appointment goal", "240", "Year one"],
+    ["Vero Beach, FL", "stat", "", "Owner households", "148,000", "Across your 18 ZIPs"],
+    ["Vero Beach, FL", "phase", "2026-12-01", "Pre-launch"],
+    ["Vero Beach, FL", "phase", "2027-02-15", "Launch window"],
+    ["Vero Beach, FL", "phase", "2027-06-01", "Steady months"],
+    ["Vero Beach, FL", "phase", "2028-02-29", "End"],
+    ["Vero Beach, FL", "milestone", "2027-02-15", "Paid media goes live."],
+    ["Vero Beach, FL", "milestone", "2027-03-01", "Launch day. HQ is in market with you for training."],
+    ["Vero Beach, FL", "milestone", "2027-06-01", "Monthly budget begins."],
   ],
 };

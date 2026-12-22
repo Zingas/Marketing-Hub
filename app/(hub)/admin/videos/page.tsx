@@ -4,9 +4,9 @@ import { Notice } from "@/components/Notice";
 import { formatBytes, formatDate } from "@/lib/assets";
 import { isDemo } from "@/lib/config";
 import { activeLocations, findLocation, locationHref } from "@/lib/locations";
-import { currentMonth, isMonth, monthLabel, nextMonth } from "@/lib/months";
+import { currentMonth, isMonth, monthLabel, nextMonth, prevMonth } from "@/lib/months";
 import { requireAdmin } from "@/lib/session";
-import { getSettings } from "@/lib/settings";
+import { getSettingsForAdmin } from "@/lib/settings";
 import { loadClips } from "@/lib/social";
 import type { HubLocation, Script, Upload } from "@/lib/types";
 import { driveFolderLink, MAX_REVIEW_NOTE, uploadsEnabled } from "@/lib/uploads";
@@ -24,14 +24,9 @@ interface Row {
   problem?: string;
 }
 
-function prevMonth(month: string) {
-  const [y, m] = month.split("-").map(Number);
-  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
-}
-
 export default async function VideoReviewsPage({ searchParams }: Props) {
   await requireAdmin();
-  const [params, settings] = await Promise.all([searchParams, getSettings()]);
+  const [params, settings] = await Promise.all([searchParams, getSettingsForAdmin()]);
   const month = isMonth(params.month) ? params.month : currentMonth();
   const only = findLocation(settings, params.location);
   const waitingOnly = params.show === "waiting";

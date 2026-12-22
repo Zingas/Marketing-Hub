@@ -32,7 +32,7 @@ export async function resolveTarget(viewer: Viewer, input: { month?: string | nu
   const settings = await getSettings();
   const location = pickLocation(viewer, settings, input.location);
   if (!location) {
-    return { ok: false, status: 403, message: "Your account isn't linked to a location yet. Ask the marketing team to add it on the Users tab." };
+    return { ok: false, status: 403, message: "Your account isn't linked to a location yet. Ask the marketing team to add you to your location." };
   }
   if (!isMonth(input.month ?? undefined)) return { ok: false, status: 400, message: "Missing or invalid month." };
   const script = scriptsFor(settings, location, input.month!).find((s) => s.id === input.script);

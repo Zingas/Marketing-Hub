@@ -2,7 +2,7 @@
 
 One place for franchise owners and their teams to find approved logos, job photos, videos and print files, order print and apparel, and check the brand rules.
 
-Files live in **Google Drive**. The hub reads a single Drive folder and shows it as a searchable, browsable library, so the marketing team keeps working in Drive and the hub updates on its own. Links, announcements and the list of who can sign in live in a **Google Sheet**, so none of it needs a code change.
+Files live in **Google Drive**. The hub reads a single Drive folder and shows it as a searchable, browsable library, so the marketing team keeps working in Drive and the hub updates on its own. Everything else (video scripts, locations, people, announcements and links) is written and edited **in the hub itself**, on the HQ pages.
 
 ## What's in it
 
@@ -13,7 +13,7 @@ Files live in **Google Drive**. The hub reads a single Drive folder and shows it
 | **Library** | Browse the Drive folder by category, preview files, download them |
 | **Search** | Find files by name, product or folder, filtered by type (images, videos, PDFs, design files, documents) |
 | **Brand** | Logo do's and don'ts, logo downloads, colors with copyable HEX/RGB/CMYK, type, voice |
-| **Order & shop** | Every link from the settings sheet: print store, merch store, vendors, design requests |
+| **Order & shop** | Every link HQ has added: print store, merch store, vendors, design requests |
 
 Pages are reached from a left sidebar. Library and Brand expand to show their folders and sections, and Videos expands to show its months. On a phone the sidebar folds into a Menu button.
 
@@ -21,9 +21,13 @@ HQ (admins) also get:
 
 | Page | What it's for |
 |---|---|
+| **Scripts** | Write the month's video scripts for every location, or only the ones you pick, with a live preview. Save drafts, publish, reorder, duplicate, or copy a whole month forward |
 | **Locations** | Every location with its status, launch date, people, documents and scripts. Add a location here |
-| **A location's page** | Add or remove the people (emails) who can see it, upload the year-one plan and other documents, edit the display name and launch date, view the page as they see it, archive it |
+| **A location's page** | Add or remove the people (emails) who can see it, edit the plan numbers, milestones and phases, upload the year-one plan and other documents, see its scripts, edit the display name and launch date, view the page as they see it, archive it |
 | **Video reviews** | Every location's clips for a month, script by script. Play them, approve them or ask for a reshoot with a note. The location sees the review under the clip |
+| **People** | Everyone who can sign in. Add or remove HQ admins and franchisees |
+| **Announcements** | The news on every location's page |
+| **Links** | The stores, vendors and forms on Order & shop |
 
 A person without a location (like most of HQ) gets the general home page instead of a location overview.
 
@@ -75,68 +79,32 @@ To add something, drop it in the right folder. To add a new category, make a new
 
 Keep internal material (sales call transcripts, CRM exports, reports) out of this folder. Everything in it is visible to every franchisee.
 
-### The settings sheet
+### What HQ writes in the hub
 
-**[_Hub Settings](https://docs.google.com/spreadsheets/d/1w3fw_B5LXguyuGTK7LmwnROwxgsE3oSv-dOUkMRI9_4/edit)** lives inside the Marketing Hub folder. The underscore keeps it out of the library, and sharing the folder with the service account covers the sheet too. Its tabs each have a header row: Links, Announcements, Users, Scripts, Locations and Location plan. Keep the tab names as they are. The hub creates the Locations and Location plan tabs itself the first time HQ saves something on the Locations pages.
+All of this is under **HQ** in the sidebar. HQ sees a change right away. Locations see it within the cache window (5 minutes).
 
-**Links**: shown on Order & shop. Rows with a section containing "order" or "shop" also appear on the home page (the first two).
+**Scripts**
+- A new script is for every location, or only the ones you tick. Its month decides where it shows up. Next month's scripts show as soon as they're published, marked New.
+- **Drafts** are only visible to HQ. Publish them one at a time, or the whole month at once.
+- In the script, each line shows as its own paragraph. In the filming notes, each line becomes a bullet.
+- You can change a title at any time; clips already uploaded stay with the script. Once a script has clips you can't move it to another month, because clips are filed by month. Duplicate it instead.
+- **Copy to another month** makes drafts, for the same locations or for one you pick.
+- Deleting a script leaves its clips in Google Drive.
 
-| Section | Title | Description | URL | Button label |
-|---|---|---|---|---|
-| Order & shop | Order print | Door hangers, yard signs, business cards… | https://zingas.ourproshop.com | Open the print store |
-| Order & shop | Shop apparel | Branded apparel and merchandise… | https://zingas.istoremerch.com/index.jsf | Open the merch store |
-| Approved vendors | Vehicle wraps | … | https://… | Get a quote |
-| Get help | Request a design | Need something that isn't in the library? | https://forms.gle/… | Send a design request |
+**People**
+- **HQ admin** gets every HQ page and every location, plus an *Open in Drive* button on previews. **Franchisee** sees only their own location. Whoever reviews videos needs to be an admin.
+- Anyone at a domain in `HUB_ALLOWED_DOMAINS` can sign in to the general pages without being listed.
+- People in `HUB_ADMIN_EMAILS` are always admins and can only be changed in Vercel. You can't remove yourself or take away your own admin access.
 
-**Announcements**: the newest four show on the home page.
+**A location's plan**: numbers are the tiles at the top (up to four), milestones list under "Coming up", and phases make the year-one bar. Each phase runs until the next one starts; the last one only marks where the bar ends.
 
-| Date | Title | Message | Link |
-|---|---|---|---|
-| 2026-10-27 | Fall outdoor catalog is live | It's in Print → Catalog and loaded in the Vistaprint store. | |
+**Status** is `Pre-launch`, `Open` or `Archived`. Archived locks the location's people out (HQ keeps access). Nothing is deleted.
 
-**Users**: who can sign in, besides anyone at a domain in `HUB_ALLOWED_DOMAINS`. The **Location** links a person to their location page; HQ normally fills this in from a location's page in the hub rather than here. `admin` gets the HQ pages (Locations, Video reviews) and an *Open in Drive* button on previews. **Position** is `Owner` or `Team`, shown under "Who has access".
+### Where it's stored
 
-| Email | Name | Location | Role | Position |
-|---|---|---|---|---|
-| owner@gmail.com | Mike Smith | Nashville, TN | franchisee | Owner |
+The hub keeps these records in a Google Sheet called **_Hub Settings**, inside the Marketing Hub folder. You never need to open it. It's there so there's no database to run, and so you have a copy with version history (*File → Version history* undoes a mistake). The hub makes any tab or column it needs. The tabs and their columns are listed in `lib/tabs.ts`.
 
-Removing someone from this tab locks them out within the cache window. **Location** must match the Location column of the Locations tab exactly. Whoever reviews videos each month (Connery) needs `admin` in the Role column.
-
-**Locations**: one row per location. HQ adds and edits these from **Locations** in the hub.
-
-| Location | Display name | Launch date | Territory | Status |
-|---|---|---|---|---|
-| Vero Beach, FL | Vero Beach | 2027-03-01 | 2 territories · 18 ZIPs | Pre-launch |
-
-- **Location** is the key the Users, Scripts and Location plan tabs refer to, and the name of the location's folders in Drive. Don't change it once a location has people or uploads.
-- **Display name** is what follows "Hi, Zinga's of" on their page.
-- **Status** is `Pre-launch`, `Open` or `Archived`. Archived locks the location's people out (HQ keeps access). Nothing is deleted.
-
-**Location plan**: the numbers and dates on a location's overview. One row each; edit them here.
-
-| Location | Kind | Date | Label | Value | Note |
-|---|---|---|---|---|---|
-| Vero Beach, FL | stat | | Launch budget | $60,000 | February 15 through May |
-| Vero Beach, FL | milestone | 2027-03-01 | Launch day. HQ is in market with you. | | |
-| Vero Beach, FL | phase | 2026-12-01 | Pre-launch | | |
-| Vero Beach, FL | phase | 2027-02-15 | Launch window | | |
-| Vero Beach, FL | phase | 2028-02-29 | End | | |
-
-- `stat` rows are the tiles at the top (up to four): Label, Value, Note.
-- `milestone` rows list under "Coming up", by Date.
-- `phase` rows make the year-one bar. Each phase runs from its Date to the next phase's Date; the last phase row only marks where the bar ends.
-
-**Scripts**: the video scripts on the Videos page. One row per script.
-
-| Month | Title | Script | Filming notes | Length | Example link | Location |
-|---|---|---|---|---|---|---|
-| 2026-11 | Afternoon glare, fixed | What to say, one line per line break | One tip per line | 20 seconds | optional URL | Omaha, NE |
-
-- **Location** is who the script is for: scripts are written per location. Leave it blank for a script every location gets.
-- A location sees a month's scripts as soon as the rows are in the sheet (within the cache window), including next month's.
-- **Month** is `YYYY-MM`. The column is formatted as plain text so Sheets doesn't turn it into a date.
-- Line breaks inside a cell (Ctrl+Enter, or ⌘+Enter on a Mac) carry through: each line of the script shows as its own paragraph, and each line of filming notes becomes a bullet.
-- **Don't rename a script after people have uploaded to it.** The title names its upload folder, so a new title starts a new, empty folder. The old uploads stay in Drive.
+If you do edit the sheet by hand, keep the tab names and column order. Don't change a script's **Folder** value or a location's name, because they name the folders in Drive.
 
 ### Video uploads and reviews
 
@@ -146,7 +114,7 @@ On the Videos page, franchisees see each script for the month next to an upload 
 Franchisee Uploads (Shared Drive)/
   Omaha, NE/                      shared with everyone at that location
     2026-11 November/
-      Afternoon glare, fixed/     one folder per script
+      Afternoon glare, fixed/     one folder per script, named when it's created
         IMG_4021.MOV
 ```
 
@@ -184,7 +152,7 @@ You need a Google Cloud project (free), and somewhere to host the app. These ste
 3. **IAM & Admin → Service Accounts → Create service account**. Name it `marketing-hub`. No roles are needed.
 4. Open the service account → **Keys → Add key → JSON**. Keep the downloaded file safe, because it grants read access to whatever you share with it.
 5. Copy the service account's email (ends in `iam.gserviceaccount.com`). In Drive, **share the Marketing Hub folder with that email as Viewer**.
-6. **Share the _Hub Settings sheet with that email as Editor.** The Locations pages save locations and people to the sheet. Everything else only reads it.
+6. **Share the _Hub Settings sheet with that email as Editor.** This is where the hub saves what HQ writes.
 
 ### 2. Google Cloud: sign-in
 
@@ -228,15 +196,18 @@ A franchisee without a Google account can make one for their existing email at [
 
 ```
 app/(hub)/            signed-in pages: home (location overview), videos, library, search, brand, shop
-app/(hub)/admin/      HQ pages: locations, a location's settings, video reviews
+app/(hub)/admin/      HQ pages: scripts, locations, video reviews, people, announcements, links
 app/login/            sign-in page
 app/api/files/[id]/   thumbnail and download streaming from Drive
 lib/drive.ts          reads the Drive folder tree into a cached index; search
+lib/tabs.ts           the tabs and columns of the settings sheet
 lib/settings.ts       reads the settings sheet
 lib/uploads.ts        video upload folders, resumable uploads to Drive, reviews
 lib/locations.ts      locations, their people, plan rows and scripts
 lib/location-files.ts each location's private documents
-lib/sheet-write.ts    writes to the settings sheet (HQ pages)
+lib/sheet-write.ts    saves to the settings sheet
+lib/script-admin.ts   the rules for saving scripts (also user-admin, content-admin, location-admin)
+lib/demo-sheet.ts     in-memory stand-in for the sheet in demo mode
 components/Sidebar.tsx       left navigation
 components/LocationOverview.tsx   "Hi, Zinga's of …" page
 components/UploadPanel.tsx   multi-file chunked uploader
@@ -252,7 +223,7 @@ Built with Next.js 15, Auth.js and the Google Drive and Sheets APIs. There's no 
 The hub is built to grow into the rest of the plan:
 
 - **Localized templates.** Franchisees fill in their phone number and territory, and the hub produces a print-ready PDF (Canva brand templates, or the Adobe connector).
-- **Campaign kits and a marketing calendar.** A "Campaigns" tab in the settings sheet, each pointing to a Drive folder.
+- **Campaign kits and a marketing calendar.** A Campaigns page for HQ, each campaign pointing to a Drive folder.
 - **Photo submissions.** Techs upload job photos from the field into an `_Inbox` folder for approval.
 - **Usage tracking.** Log downloads to a sheet to see which assets get used and by which territories.
 - **Territory dashboards.** Leads, calls and reviews per location, from Improveit 360 and Google Business Profile.

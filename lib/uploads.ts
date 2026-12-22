@@ -38,6 +38,7 @@ export function safeName(text: string) {
 
 /** Two scripts with the same title in one month get "(2)" on the second folder. */
 export function scriptFolderName(script: Script) {
+  if (script.folder) return safeName(script.folder);
   const suffix = script.id.slice(slugify(script.title).length).match(/^-(\d+)$/)?.[1];
   return safeName(suffix ? `${script.title} (${suffix})` : script.title);
 }
@@ -92,6 +93,33 @@ export async function folderIn(parentId: string, name: string): Promise<string> 
   folderCache.set(key, { at: Date.now(), id });
   id.catch(() => folderCache.delete(key));
   return id;
+}
+
+/** Finds a folder without creating it. */
+async function existingFolder(parentId: string, name: string): Promise<string | null> {
+  const q = `'${parentId}' in parents and name = '${quote(name)}' and mimeType = '${FOLDER}' and trashed = false`;
+  const found = await googleJson<{ files: { id: string }[] }>(`${API}?q=${encodeURIComponent(q)}&fields=files(id)&orderBy=createdTime&${ALL_DRIVES}`, {}, "write");
+  return found.files[0]?.id ?? null;
+}
+
+/** Whether any of these locations has uploaded clips for a script. */
+export async function hasClips(script: Script, locations: string[]): Promise<boolean> {
+  if (!uploadsEnabled()) return false;
+  const checks = await Promise.all(
+    locations.map(async (location) => {
+      if (isDemo) {
+        const { scriptFolderIds } = await ensureFolders(location, script.month, [script], []);
+        return (await listUploads(scriptFolderIds[script.id])).length > 0;
+      }
+      let id: string | null = config.uploadsFolderId;
+      for (const name of [safeName(location), monthFolderName(script.month), scriptFolderName(script)]) {
+        id = await existingFolder(id, name);
+        if (!id) return false;
+      }
+      return (await listUploads(id)).length > 0;
+    }),
+  );
+  return checks.some(Boolean);
 }
 
 const sharedAlready = new Set<string>();

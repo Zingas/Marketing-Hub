@@ -5,14 +5,14 @@ import { ConfirmButton } from "@/components/ConfirmButton";
 import { DocUploader } from "@/components/DocUploader";
 import { LocationFields } from "@/components/LocationFields";
 import { Notice } from "@/components/Notice";
+import { PlanEditor } from "@/components/PlanEditor";
 import { formatBytes, formatDate } from "@/lib/assets";
-import { config, isDemo, sheetUrl } from "@/lib/config";
 import { formatPlanDate } from "@/lib/dates";
 import { docsEnabled, docsFolder, docsFolderLink, listDocs } from "@/lib/location-files";
-import { findLocation, peopleAt, planFor, scriptsFor } from "@/lib/locations";
+import { findLocation, isFor, peopleAt, planFor, scriptsFor } from "@/lib/locations";
 import { currentMonth, monthLabel, nextMonth } from "@/lib/months";
 import { requireAdmin } from "@/lib/session";
-import { getSettings } from "@/lib/settings";
+import { getSettingsForAdmin } from "@/lib/settings";
 import type { LocationDoc } from "@/lib/types";
 import { addPersonAction, docAction, removePersonAction, saveDetailsAction, setPositionAction, setStatusAction } from "../actions";
 
@@ -28,7 +28,7 @@ function Hidden({ location }: { location: string }) {
 
 export default async function LocationPage({ params, searchParams }: Props) {
   await requireAdmin();
-  const [{ name }, query, settings] = await Promise.all([params, searchParams, getSettings()]);
+  const [{ name }, query, settings] = await Promise.all([params, searchParams, getSettingsForAdmin()]);
   const location = findLocation(settings, decodeURIComponent(name));
   if (!location) notFound();
 
@@ -59,12 +59,11 @@ export default async function LocationPage({ params, searchParams }: Props) {
     { done: Boolean(location.launchDate), label: "Launch date set" },
     { done: people.some((p) => p.position === "Owner"), label: "Owner added" },
     { done: Boolean(docs?.some((d) => d.pinned && !d.hidden)), label: "Year-one plan uploaded and pinned" },
-    { done: plan.stats.length > 0 || plan.milestones.length > 0, label: "Plan numbers and dates on the Location plan tab" },
-    { done: scriptsNow > 0, label: `Scripts for ${monthLabel(month)}` },
-    { done: scriptsNext > 0, label: `Scripts for ${monthLabel(upcoming)}` },
+    { done: plan.stats.length > 0 || plan.milestones.length > 0, label: "Plan numbers and dates added" },
+    { done: scriptsNow > 0, label: `Scripts live for ${monthLabel(month)}` },
+    { done: scriptsNext > 0, label: `Scripts live for ${monthLabel(upcoming)}` },
   ];
   const archived = location.status === "Archived";
-  const sheet = config.settingsSheetId && !isDemo ? sheetUrl(config.settingsSheetId) : null;
 
   return (
     <div className="wrap">
@@ -176,6 +175,43 @@ export default async function LocationPage({ params, searchParams }: Props) {
             </p>
           </section>
 
+          <section className="ov-card" aria-labelledby="scripts-heading">
+            <div className="section-head">
+              <h2 id="scripts-heading">Video scripts</h2>
+              <Link href={`/admin/videos?location=${encodeURIComponent(location.name)}`}>Review clips</Link>
+            </div>
+            {[month, upcoming].map((m) => {
+              const scripts = settings.allScripts.filter((s) => s.month === m && isFor(s, location.name));
+              return (
+                <div key={m} className="month-scripts">
+                  <h3 className="ov-sub">
+                    <Link href={`/admin/scripts?month=${m}&location=${encodeURIComponent(location.name)}`}>{monthLabel(m)}</Link>
+                  </h3>
+                  {scripts.length === 0 ? (
+                    <p className="muted small">Nothing written yet.</p>
+                  ) : (
+                    <ul className="record-list compact">
+                      {scripts.map((s) => (
+                        <li key={s.ref}>
+                          <Link href={`/admin/scripts/edit?ref=${s.ref}`} className="row-link">
+                            {s.title}
+                          </Link>{" "}
+                          {s.draft && <span className="pill pre-launch">Draft</span>}{" "}
+                          {!s.locations.length && <span className="muted small">Every location</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <Link className="small" href={`/admin/scripts/edit?month=${m}&location=${encodeURIComponent(location.name)}`}>
+                    Write one for {monthLabel(m)}
+                  </Link>
+                </div>
+              );
+            })}
+          </section>
+
+          <PlanEditor location={location.name} plan={plan} />
+
           <section className="ov-card" aria-labelledby="docs-heading">
             <div className="section-head">
               <h2 id="docs-heading">Documents</h2>
@@ -271,31 +307,6 @@ export default async function LocationPage({ params, searchParams }: Props) {
                 </li>
               ))}
             </ul>
-          </section>
-
-          <section className="aside-block" aria-labelledby="plan-heading">
-            <h2 id="plan-heading">Plan numbers</h2>
-            <p className="small">
-              {plan.stats.length} {plan.stats.length === 1 ? "number" : "numbers"}, {plan.milestones.length}{" "}
-              {plan.milestones.length === 1 ? "milestone" : "milestones"} and {Math.max(0, plan.phases.length - 1)}{" "}
-              {plan.phases.length - 1 === 1 ? "phase" : "phases"} on their page.
-            </p>
-            <p className="muted small">
-              Edit them on the Location plan tab of the {sheet ? <a href={sheet}>settings sheet</a> : "settings sheet"}: one row each, with &ldquo;{location.name}
-              &rdquo; in the Location column.
-            </p>
-          </section>
-
-          <section className="aside-block" aria-labelledby="videos-heading">
-            <h2 id="videos-heading">Videos</h2>
-            <p className="small">
-              {scriptsNow} {scriptsNow === 1 ? "script" : "scripts"} for {monthLabel(month)}, {scriptsNext} for {monthLabel(upcoming)}.
-            </p>
-            <p className="small">
-              <Link href={`/videos?location=${encodeURIComponent(location.name)}`}>Scripts and uploads</Link> ·{" "}
-              <Link href={`/admin/videos?location=${encodeURIComponent(location.name)}`}>Review clips</Link>
-            </p>
-            <p className="muted small">Add scripts on the Scripts tab, with &ldquo;{location.name}&rdquo; in the Location column.</p>
           </section>
 
           <section className="aside-block" aria-labelledby="archive-heading">

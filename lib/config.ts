@@ -44,7 +44,3 @@ export const isDemo =
 export function driveFolderUrl(id: string) {
   return `https://drive.google.com/drive/folders/${id}`;
 }
-
-export function sheetUrl(id: string) {
-  return `https://docs.google.com/spreadsheets/d/${id}/edit`;
-}

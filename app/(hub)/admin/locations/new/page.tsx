@@ -32,8 +32,7 @@ export default async function NewLocationPage({ searchParams }: Props) {
           <label htmlFor="name">Location</label>
           <input id="name" name="name" required maxLength={80} placeholder="Vero Beach, FL" />
           <p className="hint">
-            The name HQ uses for this location. It&rsquo;s also the folder name in Google Drive and the Location column in the sheet, so it can&rsquo;t be
-            changed later.
+            The name HQ uses for this location. It&rsquo;s also the folder name in Google Drive, so it can&rsquo;t be changed later.
           </p>
         </div>
         <LocationFields />

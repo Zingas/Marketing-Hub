@@ -11,7 +11,6 @@ export interface SidebarProps {
   videoMonths: { month: string; label: string; isNew: boolean; current: boolean }[];
   libraryFolders: { id: string; name: string }[];
   admin: boolean;
-  sheetLink: string | null;
   driveLink: string | null;
 }
 
@@ -67,7 +66,7 @@ function Group({
   );
 }
 
-export function Sidebar({ location, videoMonths, libraryFolders, admin, sheetLink, driveLink }: SidebarProps) {
+export function Sidebar({ location, videoMonths, libraryFolders, admin, driveLink }: SidebarProps) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [hash, setHash] = useState("");
@@ -147,15 +146,12 @@ export function Sidebar({ location, videoMonths, libraryFolders, admin, sheetLin
           <div className="side-section">
             <p className="side-label">HQ</p>
             <ul className="side-list">
+              <li>{link("/admin/scripts", "Scripts", on("/admin/scripts"))}</li>
               <li>{link("/admin/locations", "Locations", on("/admin/locations"))}</li>
               <li>{link("/admin/videos", "Video reviews", on("/admin/videos"))}</li>
-              {sheetLink && (
-                <li>
-                  <a href={sheetLink} target="_blank" rel="noreferrer">
-                    Settings sheet <span className="side-ext" aria-hidden="true">↗</span>
-                  </a>
-                </li>
-              )}
+              <li>{link("/admin/people", "People", on("/admin/people"))}</li>
+              <li>{link("/admin/announcements", "Announcements", on("/admin/announcements"))}</li>
+              <li>{link("/admin/links", "Links", on("/admin/links"))}</li>
               {driveLink && (
                 <li>
                   <a href={driveLink} target="_blank" rel="noreferrer">

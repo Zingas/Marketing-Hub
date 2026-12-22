@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CopyButton } from "@/components/CopyButton";
+import { ScriptCopy } from "@/components/ScriptCopy";
 import { UploadPanel } from "@/components/UploadPanel";
-import { config, isDemo, sheetUrl } from "@/lib/config";
+import { config, isDemo } from "@/lib/config";
 import { categories, getIndex } from "@/lib/drive";
 import { currentMonth, isMonth, monthFolderName, monthLabel } from "@/lib/months";
 import { requireViewer } from "@/lib/session";
-import { getSettings } from "@/lib/settings";
+import { getSettings, getSettingsForAdmin } from "@/lib/settings";
 import { findLocation, monthsFor, scriptsFor } from "@/lib/locations";
 import { loadClips, locationsOf, pickLocation } from "@/lib/social";
 import type { Upload } from "@/lib/types";
@@ -18,8 +18,8 @@ type Props = { searchParams: Promise<{ month?: string; location?: string }> };
 
 export default async function VideosPage({ searchParams }: Props) {
   const viewer = await requireViewer();
-  const [params, settings, index] = await Promise.all([searchParams, getSettings(), getIndex()]);
   const admin = viewer.role === "admin";
+  const [params, settings, index] = await Promise.all([searchParams, admin ? getSettingsForAdmin() : getSettings(), getIndex()]);
 
   const thisMonth = currentMonth();
   const month = isMonth(params.month) ? params.month : thisMonth;
@@ -118,9 +118,8 @@ export default async function VideosPage({ searchParams }: Props) {
           <p>
             {admin ? (
               <>
-                Add rows to the Scripts tab of the{" "}
-                {config.settingsSheetId ? <a href={sheetUrl(config.settingsSheetId)}>settings sheet</a> : "settings sheet"} with {month} in the Month
-                column. They show up here within a few minutes.
+                <Link href={`/admin/scripts/edit?month=${month}${location ? `&location=${encodeURIComponent(location)}` : ""}`}>Write the first one</Link>. It shows up here
+                as soon as you publish it.
               </>
             ) : (
               "The marketing team posts new video ideas at the start of each month."
@@ -142,31 +141,14 @@ export default async function VideosPage({ searchParams }: Props) {
             <section key={script.id} id={script.id} className="script" aria-labelledby={`${script.id}-title`}>
               <div className="script-copy">
                 <ScriptStatus files={uploads[script.id]} ready={Boolean(folders)} />
-                <h2 id={`${script.id}-title`}>{script.title}</h2>
-                {script.length ? <p className="script-length">{script.length}</p> : null}
-                <div className="script-text">
-                  {script.script.split(/\n+/).map((line, i) => (
-                    <p key={i}>{line}</p>
-                  ))}
-                </div>
-                <div className="script-actions">
-                  <CopyButton text={script.script} label="Copy script" />
-                  {script.exampleUrl ? (
-                    <a className="button secondary" href={script.exampleUrl} target="_blank" rel="noreferrer">
-                      Watch an example
-                    </a>
-                  ) : null}
-                </div>
-                {script.notes.length > 0 && (
-                  <>
-                    <h3>How to film it</h3>
-                    <ul className="shot-list">
-                      {script.notes.map((note, i) => (
-                        <li key={i}>{note}</li>
-                      ))}
-                    </ul>
-                  </>
-                )}
+                <ScriptCopy
+                  id={`${script.id}-title`}
+                  title={script.title}
+                  length={script.length}
+                  script={script.script}
+                  notes={script.notes}
+                  exampleUrl={script.exampleUrl}
+                />
               </div>
               {folders && location ? (
                 <UploadPanel

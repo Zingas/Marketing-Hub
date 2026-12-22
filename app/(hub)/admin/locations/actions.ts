@@ -1,35 +1,17 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { attempt, back, field, friendlyError, save, type SaveResult } from "@/lib/admin-action";
+import { savePlanItem } from "@/lib/content-admin";
 import { listDocs, setDocFlag, trashDoc } from "@/lib/location-files";
 import { addPerson, createLocation, readLocationForm, removePerson, saveLocation, setPosition, setStatus, SheetWriteError } from "@/lib/location-admin";
 import { findLocation, locationHref } from "@/lib/locations";
 import { requireAdmin } from "@/lib/session";
 import { getSettingsFresh } from "@/lib/settings";
+import { removeRecord } from "@/lib/sheet-write";
+import { TABS } from "@/lib/tabs";
 
 // Server actions for the admin Locations pages. Each one checks the person is HQ, makes
 // the change, then reloads the page with a short note saying what happened.
-
-const field = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
-
-function back(href: string, kind: "notice" | "error", message: string): never {
-  const url = new URL(href, "http://hub.local");
-  url.searchParams.set(kind, message.slice(0, 240));
-  redirect(`${url.pathname}${url.search}`);
-}
-
-/** Runs a change and turns friendly errors into a note on the page. */
-async function attempt(href: string, change: () => Promise<string>): Promise<never> {
-  let message: string;
-  try {
-    message = await change();
-  } catch (error) {
-    if (error instanceof SheetWriteError) back(href, "error", error.message);
-    console.error("Admin change failed:", error);
-    back(href, "error", "Google didn't save that change. Try again in a minute.");
-  }
-  back(href, "notice", message);
-}
 
 async function locationFrom(form: FormData) {
   await requireAdmin();
@@ -46,7 +28,7 @@ export async function createLocationAction(form: FormData) {
   try {
     await createLocation(parsed);
   } catch (error) {
-    back("/admin/locations/new", "error", error instanceof SheetWriteError ? error.message : "Google didn't save the new location. Try again in a minute.");
+    back("/admin/locations/new", "error", friendlyError(error));
   }
   back(locationHref(parsed.name), "notice", `Added ${parsed.displayName}. Next, add the people who should see it.`);
 }
@@ -92,6 +74,31 @@ export async function removePersonAction(form: FormData) {
   await attempt(locationHref(location.name), async () => {
     await removePerson(location.name, email);
     return `${email} no longer has access to ${location.displayName}.`;
+  });
+}
+
+/** Adds or changes one number, milestone or phase on the location's page. */
+export async function planAction(form: FormData): Promise<SaveResult> {
+  const location = await locationFrom(form);
+  const ref = field(form, "ref");
+  return save(`${locationHref(location.name)}#plan`, async () => {
+    await savePlanItem(ref, {
+      location: location.name,
+      kind: field(form, "kind"),
+      date: field(form, "date"),
+      label: field(form, "label"),
+      value: field(form, "value"),
+      note: field(form, "note"),
+    });
+    return ref ? "Saved the change to the plan." : "Added it to the plan.";
+  });
+}
+
+export async function removePlanAction(form: FormData) {
+  const location = await locationFrom(form);
+  await attempt(`${locationHref(location.name)}#plan`, async () => {
+    await removeRecord(TABS.plan, field(form, "ref"));
+    return "Removed it from the plan.";
   });
 }
 

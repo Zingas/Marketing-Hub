@@ -11,7 +11,7 @@ const DEMO_VIEWER: Viewer = { email: "demo@zingashome.com", name: "Alex Rivera",
 
 /**
  * The signed-in person, or null. Access is re-checked against the settings sheet on every
- * request, so removing someone from the Users tab locks them out within the cache window.
+ * request, so removing someone on the People page locks them out within the cache window.
  * Pages call this before loading any data: Next renders layouts and pages in parallel,
  * so the layout's check alone wouldn't stop a signed-out request from reading Drive.
  */

@@ -1,6 +1,6 @@
 import { Header } from "@/components/Header";
 import { Sidebar } from "@/components/Sidebar";
-import { config, driveFolderUrl, isDemo, sheetUrl } from "@/lib/config";
+import { config, driveFolderUrl, isDemo } from "@/lib/config";
 import { categories, getIndex } from "@/lib/drive";
 import { findLocation, monthsFor } from "@/lib/locations";
 import { currentMonth, monthLabel } from "@/lib/months";
@@ -38,7 +38,6 @@ export default async function HubLayout({ children }: { children: React.ReactNod
           videoMonths={videoMonths}
           libraryFolders={libraryFolders}
           admin={admin}
-          sheetLink={admin && !isDemo && config.settingsSheetId ? sheetUrl(config.settingsSheetId) : null}
           driveLink={admin && !isDemo && config.rootFolderId ? driveFolderUrl(config.rootFolderId) : null}
         />
         <div className="hub-main">

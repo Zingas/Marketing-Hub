@@ -44,6 +44,8 @@ export interface HubLink {
   description: string;
   url: string;
   buttonLabel: string;
+  /** Finds the record again when HQ edits it (see rowRef). */
+  ref: string;
 }
 
 export interface Announcement {
@@ -51,6 +53,7 @@ export interface Announcement {
   title: string;
   message: string;
   url?: string;
+  ref: string;
 }
 
 export interface HubUser {
@@ -76,7 +79,7 @@ export interface HubLocation {
 }
 
 /**
- * A row of the Location plan tab: the numbers and dates on a location's overview.
+ * A row of a location's plan: the numbers and dates on a location's overview.
  *   stat       Label, Value, Note           a tile in the row at the top
  *   milestone  Date, Label                  a line under "Coming up"
  *   phase      Date (start), Label, Note    a segment of the year-one bar
@@ -88,6 +91,7 @@ export interface PlanItem {
   label: string;
   value: string;
   note: string;
+  ref: string;
 }
 
 export interface Script {
@@ -103,15 +107,23 @@ export interface Script {
   /** e.g. "30 seconds" */
   length: string;
   exampleUrl?: string;
-  /** The location this script was written for. Blank means every location. */
-  location: string;
+  /** The locations this script was written for. Empty means every location. */
+  locations: string[];
+  /** Drafts are only visible to HQ. */
+  draft: boolean;
+  /** The name of its upload folder. Kept when the title changes, so clips stay attached. */
+  folder: string;
+  ref: string;
 }
 
 export interface HubSettings {
   links: HubLink[];
   announcements: Announcement[];
   users: HubUser[];
+  /** Published scripts. Franchisee pages only ever read these. */
   scripts: Script[];
+  /** Published scripts and drafts together, for HQ's pages. */
+  allScripts: Script[];
   locations: HubLocation[];
   plan: PlanItem[];
 }
