@@ -69,7 +69,7 @@ export function hubSources({ viewer, settings, records, library, place, today }:
           const first = c.months[0];
           const last = c.months[c.months.length - 1];
           if (!first) return null;
-          return `${c.rule.name} (${monthLabel(first.month)} to ${monthLabel(last.month)}): the franchise minimum is ${dollars(c.minimum.total)} ${each}${c.rule.percent ? `, or ${c.rule.percent}% of net revenue if that's more` : ""}.${c.minimum.local ? ` At least ${dollars(c.minimum.local)} of it is local marketing.` : ""}${c.minimum.digital ? ` At least ${dollars(c.minimum.digital)} of it is paid media.` : ""} Planned so far: ${dollars(c.planned.digital)} paid media and ${dollars(c.planned.local)} local marketing.`;
+          return `${c.rule.name} (${monthLabel(first.month)} to ${monthLabel(last.month)}): Zinga's minimum is ${dollars(c.minimum.total)} ${each}${c.rule.percent ? `, or ${c.rule.percent}% of net revenue if that's more` : ""}.${c.minimum.local ? ` At least ${dollars(c.minimum.local)} of it is local marketing.` : ""}${c.minimum.digital ? ` At least ${dollars(c.minimum.digital)} of it is paid media.` : ""} Planned so far: ${dollars(c.planned.digital)} paid media and ${dollars(c.planned.local)} local marketing.`;
         }),
       ]);
     }

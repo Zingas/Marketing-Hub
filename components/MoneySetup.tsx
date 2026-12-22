@@ -8,14 +8,14 @@ import type { HubLocation, Viewer } from "@/lib/types";
 export function MoneySetup({ viewer, place, plan }: { viewer: Viewer; place: HubLocation; plan: MoneyPlan }) {
   const hq = can(viewer, "hq");
   const missing = [
-    !plan.rules.length && (hq ? <Link href="/admin/minimums">Enter the franchise agreement&rsquo;s minimums</Link> : "the franchise agreement's minimums"),
+    !plan.rules.length && (hq ? <Link href="/admin/minimums">Enter Zinga&rsquo;s minimums</Link> : "Zinga's minimums"),
     !plan.launch && (hq ? <Link href={locationHref(place.name)}>Set the launch date</Link> : "your launch date"),
     hq && !plan.territories && <Link href={locationHref(place.name)}>Set how many territories they bought (counted as one for now)</Link>,
   ].filter(Boolean);
   if (!missing.length) {
     return (
       <p className="hint spaced">
-        Minimums are for {plan.territories || 1} {plan.territories > 1 ? "territories" : "territory"}, set by HQ from the franchise agreement.
+        These are Zinga&rsquo;s minimums for {plan.territories || 1} {plan.territories > 1 ? "territories" : "territory"}, set by HQ.
       </p>
     );
   }

@@ -78,7 +78,7 @@ export default async function MinimumsPage({ searchParams }: Props) {
     <div className="wrap narrow">
       <div className="page-head">
         <h1>Franchise minimums</h1>
-        <p>What the franchise agreement says each location has to spend. Enter it for one territory. The fund and spend pages use each location&rsquo;s own launch date and number of territories.</p>
+        <p>The least Zinga&rsquo;s asks each location to spend on marketing. Enter it for one territory. The fund and spend pages use each location&rsquo;s own launch date and number of territories.</p>
       </div>
       <Notice notice={params.notice} error={params.error} />
       {!recordsEnabled() && <p className="notice error">There&rsquo;s nowhere to save these yet. See README → Private records.</p>}
