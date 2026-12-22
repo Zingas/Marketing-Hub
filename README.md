@@ -16,7 +16,7 @@ Files live in **Google Drive**. The hub reads a single Drive folder and shows it
 | **Requests** | Ask for a wrap, sign, local ad, design or print order. Each request shows its status and who has it |
 | **Calendar** | Filming, campaigns, home shows and print deadlines in one place |
 | **Referral partners** | The territory's builders, designers and landscapers, with call notes and next steps |
-| **Go-to-market fund** | Every sponsorship and local option the location has looked at, with costs. Tick the ones you choose and the page adds them up against the franchise minimum |
+| **Go-to-market fund** | Every sponsorship and local option the location has looked at, with costs. Tick the ones you choose and the page adds them up against Zinga's minimum |
 | **Spend against plan** | Planned and actual spend by month, checked against the minimum |
 | **Scorecard** | Leads, appointments, cost per appointment and sales by week, next to the goal |
 | **Monthly report** | One page to read or print: spend, leads, videos posted, what's next |
@@ -41,7 +41,7 @@ Files live in **Google Drive**. The hub reads a single Drive folder and shows it
 | **Locations** | Each location's status, launch date, territories, town, people, plan, documents and scripts |
 | **People** | Everyone who can sign in and their role, plus requests for access |
 | **Library names and tags** | Rename files, tag product and setting, and set an end date. Check AI's suggestions |
-| **Franchise minimums** | What the franchise agreement says each location has to spend |
+| **Franchise minimums** | The least Zinga's asks each location to spend on marketing |
 | **Links** | The stores, vendors and forms on Order & shop |
 
 Pages are reached from a left sidebar, which folds into a Menu button on a phone. A person without a location (like most of HQ) gets a general home page, and picks a location on the pages that need one.
@@ -145,7 +145,7 @@ All of this is under **HQ** in the sidebar. HQ sees a change right away. Locatio
 - If a minimum is also a percent of net revenue, the larger of the two counts. The location or HQ types each month's net revenue on **Spend against plan**, and only months with a figure use the percent. The percent isn't reduced for extra territories.
 - On **Go-to-market fund**, a location lists each option with its cost, one time or every month. Only ticked options count. HQ can mark an option as not counting toward the minimum, with a note that says why.
 - **Spend against plan** adds paid media and what was really spent, by month.
-- The numbers on these pages are HQ's working figures. The signed franchise agreement decides what a location owes. This repo has only made-up sample figures, so keep the real ones out of it.
+- The numbers on these pages are Zinga's minimums, set by HQ. Don't call them the franchise agreement's: the signed agreement decides what a location owes. This repo has only made-up sample figures, so keep the real ones out of it.
 
 ### Where it's stored
 
@@ -294,7 +294,7 @@ Once a day, at the time set in `vercel.json`, Vercel calls `/api/cron/social-fol
 ### 5. Before locations use the newer pages
 
 1. On each location's page, set the launch date, number of territories, town and neighborhood.
-2. On **Franchise minimums**, enter the figures from the franchise agreement.
+2. On **Franchise minimums**, enter Zinga's minimums for one territory.
 3. On **Vehicle wrap**, sign off the current wrap.
 4. Give reviewers, editors, managers and read-only people their roles **after** this version is live. An older version doesn't know these roles and treats them as franchisees.
 

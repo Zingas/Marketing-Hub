@@ -5,7 +5,7 @@ import type { Rec, Records } from "./tables";
 import type { HubLocation } from "./types";
 
 // The go-to-market fund: what a location plans to spend, month by month, against the minimum
-// its franchise agreement sets. Pure math, shared by the pages and tested in tests/fund.test.ts.
+// Zinga's sets. Pure math, shared by the pages and tested in tests/fund.test.ts.
 //
 // Months are counted from launch. Month 1 is the month the location opens, or the next month
 // if it opens after the 15th. Month 0 is the month before. All money is in whole cents.

@@ -32,7 +32,7 @@ export default async function FundPage({ searchParams }: Props) {
     <div className="wrap">
       <div className="page-head">
         <h1>Go-to-market fund</h1>
-        <p>List every sponsorship, magazine and event you&rsquo;ve looked at and what it costs. Check the ones you choose, and the total shows whether you&rsquo;re meeting your franchise agreement&rsquo;s minimum.</p>
+        <p>List every sponsorship, magazine and event you&rsquo;ve looked at and what it costs. Check the ones you choose, and the total shows whether you&rsquo;re meeting Zinga&rsquo;s minimum.</p>
       </div>
       <Notice notice={params.notice} error={params.error} />
       {canSwitch && place && (

@@ -26,7 +26,7 @@ function itemFrom(form: FormData, viewer: Viewer) {
     start: date(form, "start", "The start date"),
     contact: line(form, "contact", 200),
     note: text(form, "note", 1000),
-    // Only HQ decides what counts toward the franchise agreement's minimum.
+    // Only HQ decides what counts toward Zinga's minimum.
     ...(can(viewer, "hq") ? { counts: field(form, "counts") === "no" ? "no" : "", hqNote: text(form, "hqNote", 1000) } : {}),
   };
 }

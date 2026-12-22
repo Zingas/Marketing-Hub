@@ -90,7 +90,7 @@ export default async function SpendPage({ searchParams }: Props) {
     <div className="wrap">
       <div className="page-head">
         <h1>Spend against plan</h1>
-        <p>What was planned and what was really spent each month, next to the franchise agreement&rsquo;s minimum.</p>
+        <p>What was planned and what was really spent each month, next to Zinga&rsquo;s minimum.</p>
       </div>
       <Notice notice={params.notice} error={params.error} />
       {canSwitch && place && (

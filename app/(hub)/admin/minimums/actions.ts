@@ -72,6 +72,6 @@ export async function pasteRulesAction(form: FormData): Promise<SaveResult> {
     for (const rule of old) await dropRecord("rules", rule.id);
     if (pasted.second !== null) await putRecord("options", "territory.second", { value: pasted.second });
     if (pasted.more !== null) await putRecord("options", "territory.more", { value: pasted.more });
-    return `Saved ${pasted.rules.length} ${pasted.rules.length === 1 ? "minimum" : "minimums"}. Check them below against the franchise agreement.`;
+    return `Saved ${pasted.rules.length} ${pasted.rules.length === 1 ? "minimum" : "minimums"}. Check the amounts below.`;
   });
 }
