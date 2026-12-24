@@ -1,10 +1,13 @@
 import "server-only";
 import { config, isDemo } from "./config";
 import { parseDate } from "./dates";
+import { databaseConnected } from "./db";
+import { dbTabs } from "./db-store";
 import { demoTab } from "./demo-sheet";
 import { googleJson } from "./google";
 import { slugify } from "./months";
 import { parseRole } from "./permissions";
+import { recordsHome } from "./records-home";
 import { parseScripts } from "./scripts-parse";
 import { rowRef, TABS, type Tab, type TabKey } from "./tabs";
 import type { Announcement, HubLink, HubLocation, HubSettings, HubUser, LocationStatus, PlanItem } from "./types";
@@ -131,16 +134,27 @@ async function tabTitles(): Promise<Map<string, number>> {
   return titles.names;
 }
 
-/** Reads every tab that exists in one request. The hub makes a missing tab the first time it saves to it. */
-async function load(): Promise<HubSettings> {
-  const rows = Object.fromEntries(KEYS.map((k) => [k, [] as Rows])) as Record<TabKey, Rows>;
-  if (isDemo) {
-    for (const k of KEYS) rows[k] = clean(demoTab(TABS[k]));
-    return parseAll(rows);
-  }
+const byKey = (rows: (k: TabKey, i: number) => Rows | undefined) => Object.fromEntries(KEYS.map((k, i) => [k, clean(rows(k, i))])) as Record<TabKey, Rows>;
+
+interface Loaded {
+  settings: HubSettings;
+  fromDatabase: boolean;
+}
+
+async function load(): Promise<Loaded> {
+  if (isDemo) return { settings: parseAll(byKey((k) => demoTab(TABS[k]))), fromDatabase: false };
+  if ((await recordsHome()) !== "database") return { settings: parseAll(await settingsSheetRows()), fromDatabase: false };
+  const tabs = await dbTabs(KEYS.map((k) => TABS[k]));
+  return { settings: parseAll(byKey((_, i) => tabs[i])), fromDatabase: true };
+}
+
+/** Reads every tab of the settings sheet that exists in one request. The hub makes a missing tab the first time it saves to it. */
+export async function settingsSheetRows(): Promise<Record<TabKey, Rows>> {
+  const rows = byKey(() => []);
+  if (!config.settingsSheetId) return rows;
   const names = await tabTitles();
   const present = KEYS.filter((k) => names.has(TABS[k].title));
-  if (!present.length) return parseAll(rows);
+  if (!present.length) return rows;
   const params = new URLSearchParams();
   for (const k of present) {
     const tab: Tab = TABS[k];
@@ -151,27 +165,30 @@ async function load(): Promise<HubSettings> {
     `https://sheets.googleapis.com/v4/spreadsheets/${config.settingsSheetId}/values:batchGet?${params}`,
   );
   present.forEach((k, i) => (rows[k] = clean(data.valueRanges[i].values)));
-  return parseAll(rows);
+  return rows;
 }
 
 const EMPTY: HubSettings = { links: [], announcements: [], users: [], scripts: [], allScripts: [], locations: [], plan: [] };
 
-let cached: { at: number; settings: HubSettings } | null = null;
+/** Google limits how often the sheet can be read. The database doesn't, so its copy is only kept for a moment. */
+const NEAR_LIVE_MS = 3_000;
+
+let cached: (Loaded & { at: number }) | null = null;
 let loading: Promise<HubSettings> | null = null;
 
 export async function getSettings(maxAgeMs = config.cacheSeconds * 1000): Promise<HubSettings> {
-  if (isDemo) return load();
-  if (!config.settingsSheetId) return EMPTY;
-  if (cached && Date.now() - cached.at < maxAgeMs) return cached.settings;
+  if (isDemo) return (await load()).settings;
+  if (!config.settingsSheetId && !databaseConnected()) return EMPTY;
+  if (cached && Date.now() - cached.at < (cached.fromDatabase ? Math.min(maxAgeMs, NEAR_LIVE_MS) : maxAgeMs)) return cached.settings;
   if (loading) return loading;
   const mine = load().then(
-    (settings) => {
+    (copy) => {
       // Skip caching if something was saved while this was loading.
       if (loading === mine) {
-        cached = { at: Date.now(), settings };
+        cached = { ...copy, at: Date.now() };
         loading = null;
       }
-      return settings;
+      return copy.settings;
     },
     (error) => {
       if (loading === mine) loading = null;
@@ -188,7 +205,7 @@ export async function getSettings(maxAgeMs = config.cacheSeconds * 1000): Promis
  * near-live read: a change saved through one copy shows on the next page whichever copy serves it.
  */
 export function getSettingsForAdmin(): Promise<HubSettings> {
-  return getSettings(3_000);
+  return getSettings(NEAR_LIVE_MS);
 }
 
 /** Drops the cached copy, so the next read sees changes the hub just wrote. */

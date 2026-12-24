@@ -48,7 +48,7 @@ export async function savePerson(input: PersonInput, editing: string, me: string
     return across ? `${name || email} can now sign in with ${email} as: ${ROLE_LABELS[role]}.` : `${name || email} can now sign in and see ${location!.displayName}.`;
   }
   if (!row || editing.toLowerCase() !== email) throw new SheetWriteError("That person isn't in the hub anymore. Reload the page.");
-  await updateRow(TABS.users, row.row, values);
+  await updateRow(TABS.users, row, values);
   return `Saved ${name || email}.`;
 }
 
@@ -56,7 +56,7 @@ export async function deletePerson(email: string, me: string): Promise<string> {
   if (email.toLowerCase() === me) throw new SheetWriteError("You can't remove yourself. Ask another admin to do it.");
   const row = (await readRows(TABS.users)).find((r) => r.values[0].toLowerCase() === email.toLowerCase());
   if (!row) throw new SheetWriteError("That person isn't in the hub anymore.");
-  await deleteRow(TABS.users, row.row);
+  await deleteRow(TABS.users, row);
   const who = row.values[1] || email;
   if (isFixedAdmin(email)) return `Removed ${who} from the list. They're still an admin because of the HUB_ADMIN_EMAILS setting in Vercel.`;
   return keepsBasicAccess(email) ? `${who} no longer has admin or location access. They can still sign in, because everyone at ${email.split("@")[1]} can.` : `${who} can't sign in anymore.`;

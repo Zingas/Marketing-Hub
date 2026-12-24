@@ -36,6 +36,11 @@ export const config = {
    * hub makes one called "_Hub Records" in the uploads Shared Drive, which only HQ can open.
    */
   recordsSheetId: process.env.HUB_RECORDS_SHEET_ID ?? "",
+  /**
+   * Optional: the Postgres database the records move to (lib/move.ts). Vercel sets this when a
+   * database is connected to the project.
+   */
+  databaseUrl: process.env.DATABASE_URL ?? "",
   /** Sending email, through SendGrid. Without these, emails wait in the hub and nothing goes out. */
   emailKey: process.env.SENDGRID_API_KEY ?? "",
   emailFrom: process.env.HUB_EMAIL_FROM ?? "",

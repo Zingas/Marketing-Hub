@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 
-// The hub's records live in a Google Sheet, one tab per kind of record. HQ edits them on the
-// hub's own pages; nobody needs to open the sheet. Row 1 of each tab is a header row.
+// What HQ writes in the hub, one tab per kind of record. HQ edits them on the hub's own pages.
+// They're tabs of a Google Sheet, with a header in row 1, until HQ moves them to the database
+// (lib/records-home.ts). There each tab is a table (lib/db-tables.ts).
 
 export interface Tab {
   title: string;

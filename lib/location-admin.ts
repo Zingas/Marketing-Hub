@@ -55,7 +55,7 @@ export async function createLocation(location: HubLocation) {
 export async function saveLocation(location: HubLocation) {
   const rows = await readRows(TABS.locations);
   const found = rows.find((r) => same(r.values[0], location.name));
-  if (found) await updateRow(TABS.locations, found.row, locationRow({ ...location, name: found.values[0] }));
+  if (found) await updateRow(TABS.locations, found, locationRow({ ...location, name: found.values[0] }));
   else await appendRow(TABS.locations, locationRow(location));
 }
 
@@ -89,7 +89,7 @@ export async function addPerson(locationName: string, input: { email: string; na
     const [address, oldName, , role] = row.values;
     // HQ people keep the access they have; everyone else gets what was picked for this location.
     const next = worksAcrossLocations(parseRole(role)) ? role : locationRole(input.role, position);
-    await updateRow(TABS.users, row.row, [address, name || oldName, location.name, next, position]);
+    await updateRow(TABS.users, row, [address, name || oldName, location.name, next, position]);
   } else {
     await appendRow(TABS.users, [email, name, location.name, locationRole(input.role, position), position]);
   }
@@ -105,7 +105,7 @@ export async function setPosition(email: string, position: string) {
   if (!row) throw new SheetWriteError("That person isn't in the hub anymore.");
   const values = [...row.values];
   values[4] = value;
-  await updateRow(TABS.users, row.row, values);
+  await updateRow(TABS.users, row, values);
 }
 
 /**
@@ -119,8 +119,8 @@ export async function removePerson(locationName: string, email: string) {
   if (worksAcrossLocations(parseRole(row.values[3]))) {
     const values = [...row.values];
     values[2] = "";
-    await updateRow(TABS.users, row.row, values);
+    await updateRow(TABS.users, row, values);
   } else {
-    await deleteRow(TABS.users, row.row);
+    await deleteRow(TABS.users, row);
   }
 }

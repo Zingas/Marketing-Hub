@@ -1,27 +1,24 @@
 import "server-only";
 import { config, isDemo } from "./config";
 import { demoTab } from "./demo-sheet";
+import { dbAppend, dbDelete, dbRows, dbUpdate, type Row } from "./db-store";
 import { googleJson } from "./google";
 import { invalidateRecords } from "./records-cache";
+import { recordsHome } from "./records-home";
 import { ensureRecordsSheet, RecordsNotPrivate } from "./records-sheet";
 import { invalidateSettings } from "./settings";
 import { normalizeRow, rowRef, type Tab } from "./tabs";
+import { SheetWriteError, StaleRow } from "./write-error";
 
-// Saves the hub's records. Most are kept in the settings sheet, which the service account
-// needs Editor access to. Private ones have a sheet of their own (lib/records-sheet.ts).
+// Saves the hub's records. Once HQ has moved them to the database (lib/records-home.ts) they're
+// saved there. Until then most are kept in the settings sheet, which the service account needs
+// Editor access to, and private ones have a sheet of their own (lib/records-sheet.ts).
 // In demo mode they're all kept in memory.
+
+export { SheetWriteError, StaleRow, type Row };
 
 const SHEETS = "https://sheets.googleapis.com/v4/spreadsheets";
 const JSON_HEADERS = { "Content-Type": "application/json; charset=UTF-8" };
-
-/** A problem worth showing to the person as written. */
-export class SheetWriteError extends Error {}
-
-export interface Row {
-  /** The sheet row number (2 is the first data row). */
-  row: number;
-  values: string[];
-}
 
 async function sheetId(tab: Tab): Promise<string> {
   if (tab.private) {
@@ -103,11 +100,20 @@ export async function ensureTab(tab: Tab): Promise<number> {
   return id;
 }
 
+/** Whether to save to the database. Asked before every save, so none slips into the sheets while they're being moved. */
+async function inDatabase(): Promise<boolean> {
+  const home = await recordsHome();
+  if (home === "moving") throw new SheetWriteError("The hub is moving its records to the database, so nothing can be saved for a minute. Try again shortly.");
+  return home === "database";
+}
+
 /** Every data row of a tab, read fresh. */
 export async function readRows(tab: Tab): Promise<Row[]> {
   let rows: string[][];
   if (isDemo) {
     rows = demoTab(tab);
+  } else if ((await recordsHome()) === "database") {
+    return dbRows(tab);
   } else {
     await ensureTab(tab);
     const data = await call<{ values?: string[][] }>(tab, `/values/${encodeURIComponent(range(tab, `A2:${lastColumn(tab)}`))}`);
@@ -121,6 +127,8 @@ export async function appendRows(tab: Tab, rows: string[][]) {
   const values = rows.map((r) => normalizeRow(tab, r));
   if (isDemo) {
     demoTab(tab).push(...values);
+  } else if (await inDatabase()) {
+    await dbAppend(tab, values);
   } else {
     await ensureTab(tab);
     await call(tab, `/values/${encodeURIComponent(range(tab, `A1:${lastColumn(tab)}1`))}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { values });
@@ -132,27 +140,31 @@ export function appendRow(tab: Tab, values: string[]) {
   return appendRows(tab, [values]);
 }
 
-/** Rewrites several rows in one request, so they all change or none do. */
-export async function updateRows(tab: Tab, rows: Row[]) {
-  if (!rows.length) return;
+/** Rewrites several rows, as readRows gave them, in one request, so they all change or none do. */
+export async function updateRows(tab: Tab, changes: { row: Row; values: string[] }[]) {
+  if (!changes.length) return;
   if (isDemo) {
-    for (const r of rows) demoTab(tab)[r.row - 2] = normalizeRow(tab, r.values);
+    for (const c of changes) demoTab(tab)[c.row.row - 2] = normalizeRow(tab, c.values);
+  } else if (await inDatabase()) {
+    await dbUpdate(tab, changes);
   } else {
     await call(tab, "/values:batchUpdate", {
       valueInputOption: "RAW",
-      data: rows.map((r) => ({ range: rowRange(tab, r.row), values: [normalizeRow(tab, r.values)] })),
+      data: changes.map((c) => ({ range: rowRange(tab, c.row.row), values: [normalizeRow(tab, c.values)] })),
     });
   }
   changed(tab);
 }
 
-export function updateRow(tab: Tab, row: number, values: string[]) {
+export function updateRow(tab: Tab, row: Row, values: string[]) {
   return updateRows(tab, [{ row, values }]);
 }
 
-export async function deleteRow(tab: Tab, row: number) {
+export async function deleteRow(tab: Tab, { row, ...rest }: Row) {
   if (isDemo) {
     demoTab(tab).splice(row - 2, 1);
+  } else if (await inDatabase()) {
+    await dbDelete(tab, { row, ...rest });
   } else {
     const id = await ensureTab(tab);
     await call(tab, ":batchUpdate", { requests: [{ deleteDimension: { range: { sheetId: id, dimension: "ROWS", startIndex: row - 1, endIndex: row } } }] });
@@ -160,22 +172,31 @@ export async function deleteRow(tab: Tab, row: number) {
   changed(tab);
 }
 
+/**
+ * Removes a private record. In a sheet its row is emptied, not taken out, so the rows below
+ * don't move while someone else is saving to one of them.
+ */
+export async function clearRow(tab: Tab, row: Row) {
+  if (!isDemo && (await inDatabase())) return deleteRow(tab, row);
+  return updateRow(tab, row, ["", "Removed"]);
+}
+
 // ---- Editing a record the person has open ------------------------------------------
 
 export function findRow(tab: Tab, rows: Row[], ref: string): Row {
   const found = rows.find((r) => rowRef(tab, r.values) === ref);
-  if (!found) throw new SheetWriteError("Someone changed or removed this since you opened it. Reload the page to see the latest version.");
+  if (!found) throw new StaleRow();
   return found;
 }
 
 /** Adds a record, or replaces the one `ref` names. */
 export async function saveRecord(tab: Tab, ref: string, values: string[]) {
   if (!ref) return appendRow(tab, values);
-  await updateRow(tab, findRow(tab, await readRows(tab), ref).row, values);
+  await updateRow(tab, findRow(tab, await readRows(tab), ref), values);
 }
 
 export async function removeRecord(tab: Tab, ref: string) {
-  await deleteRow(tab, findRow(tab, await readRows(tab), ref).row);
+  await deleteRow(tab, findRow(tab, await readRows(tab), ref));
 }
 
 /** Trades two records' places, for moving something up or down a list. */
@@ -183,7 +204,7 @@ export async function swapRecords(tab: Tab, a: string, b: string) {
   const rows = await readRows(tab);
   const [x, y] = [findRow(tab, rows, a), findRow(tab, rows, b)];
   await updateRows(tab, [
-    { row: x.row, values: y.values },
-    { row: y.row, values: x.values },
+    { row: x, values: y.values },
+    { row: y, values: x.values },
   ]);
 }

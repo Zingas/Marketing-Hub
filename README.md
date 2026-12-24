@@ -43,6 +43,7 @@ Files live in **Google Drive**. The hub reads a single Drive folder and shows it
 | **Library names and tags** | Rename files, tag product and setting, and set an end date. Check AI's suggestions |
 | **Franchise minimums** | What the franchise agreement says each location has to spend |
 | **Links** | The stores, vendors and forms on Order & shop |
+| **Database** | Where the hub's records are kept, how many there are, and the button that moves them out of Google Sheets |
 
 Pages are reached from a left sidebar, which folds into a Menu button on a phone. A person without a location (like most of HQ) gets a general home page, and picks a location on the pages that need one.
 
@@ -77,7 +78,7 @@ Open http://localhost:3000. With no credentials set, the hub runs on sample cont
 npm test
 ```
 
-The tests cover the fund and minimum math, clip checks, scorecard, library filters, Ask the hub's sources, and saving to Google Sheets (against a stand-in for Google in `tests/fake-google.ts`).
+The tests cover the fund and minimum math, clip checks, scorecard, library filters, Ask the hub's sources, and saving to Google Sheets (against a stand-in for Google in `tests/fake-google.ts`) and to the database (on PGlite, a Postgres that runs inside the tests). To run the database tests on a real server, set `TEST_DATABASE_URL` to an empty database. The tests erase its `hub` schema.
 
 ## How content works
 
@@ -149,7 +150,9 @@ All of this is under **HQ** in the sidebar. HQ sees a change right away. Locatio
 
 ### Where it's stored
 
-The hub keeps these records in a Google Sheet called **_Hub Settings**, inside the Marketing Hub folder. You never need to open it. It's there so there's no database to run, and so you have a copy with version history (*File → Version history* undoes a mistake). The hub makes any tab or column it needs. The tabs and their columns are listed in `lib/tabs.ts`.
+The hub's records live in one of two places: the two Google Sheets described below, or a [database](#database). It starts on the sheets and stays there until an HQ admin moves it. The **Database** page says which one is in use.
+
+The hub keeps what HQ writes in a Google Sheet called **_Hub Settings**, inside the Marketing Hub folder. You never need to open it. *File → Version history* undoes a mistake. The hub makes any tab or column it needs. The tabs and their columns are listed in `lib/tabs.ts`.
 
 If you do edit the sheet by hand, keep the tab names and column order. Don't change a script's **Folder** value or a location's name, because they name the folders in Drive.
 
@@ -161,6 +164,30 @@ Budgets, spend, scorecards, partners, requests, emails, access requests, file ta
 - The hub won't read or save to it if it's shared with anyone who has the link, or with the whole company. If that happens, the pages that need it say so.
 - Franchisees never open the sheet. The hub shows each person only their own location's records.
 - A removed record leaves an empty row marked "Removed". That's on purpose, so two people saving at once can't change each other's rows. Don't sort the sheet or delete rows while people are using the hub.
+
+### Database
+
+A Postgres database can take over from both sheets. Files stay in Google Drive.
+
+**Why move:** changes show for everyone within seconds instead of 5 minutes, two people saving at once can't overwrite each other, the same person or location can't be added twice, and the hub stops running into Google's limit on how often a sheet can be read.
+
+**To move:**
+
+1. In Vercel, open the project → **Storage** → create a **Neon** Postgres database in the Washington, D.C. region (iad1), where the hub runs. Connect it to **Production** only. That sets `DATABASE_URL`.
+2. Redeploy. The hub is still on the sheets at this point.
+3. In the hub, open **HQ → Database**, check the row counts, and press **Move everything to the database**.
+
+Saving pauses while the move runs, usually for less than a minute. The hub copies every row, reads it back, checks it against the sheets, and only then switches. If anything is off, it stays on the sheets and says why.
+
+**After the move:**
+
+- The sheets are left as they were that day. The hub doesn't read them, so changing them does nothing.
+- **Don't roll Vercel back to a version from before the database was added** (or deploy an old branch). Those versions only know the sheets, so they'd show old records and save new ones in the wrong place.
+- If the database can't be reached, the hub's pages fail until it's back. They don't fall back to the sheets, for the same reason.
+- To undo a mistake, use Neon's restore. How far back it goes depends on the Neon plan. Try it on a branch first, because a restore takes every table back to that moment.
+- Previews without `DATABASE_URL` keep using the sheets, if they have the Google settings.
+
+**What's in it:** one table for each kind of record, in a schema called `hub`, plus `hub.state`, which says where the records live. Every field is a text column for now, the same as in the sheets, so cast dates and amounts when you query them. Each table also has `row_id` (which sets the order), `version`, `created_at` and `updated_at`. The hub makes any table or column it needs, and never removes one. Names come from `lib/tabs.ts` and `lib/tables.ts`, so if you rename something there, rename it in the database too.
 
 ### Video uploads and reviews
 
@@ -279,6 +306,7 @@ A franchisee without a Google account can make one for their existing email at [
 | `CRON_SECRET` | Any long random string. Vercel sends it with the daily folder job so nobody else can trigger it |
 | `HUB_LOCATION_DOCS_FOLDER_ID` | Optional. Where location documents go, if not `_Location documents` in the Shared Drive |
 | `HUB_RECORDS_SHEET_ID` | Optional. A sheet of your own for [private records](#private-records) |
+| `DATABASE_URL` | Optional. Set by Vercel when you connect a [database](#database) |
 | `SENDGRID_API_KEY`, `HUB_EMAIL_FROM`, `HUB_EMAIL_REPLY_TO` | Optional. For [email](#email) |
 | `ANTHROPIC_API_KEY`, `HUB_AI_MODEL` | Optional. For [AI](#ai) |
 | `HUB_URL` | The hub's address, like `https://hub.zingashome.com`, for links in emails |
@@ -289,7 +317,7 @@ After that, Vercel deploys on its own. A push to the repository's default branch
 
 If the repository ever moves to another GitHub account, install Vercel's GitHub app there, then disconnect and connect the repository again under **Settings → Git**. That page can show the new name while Vercel is still using the old connection, and then pushes don't deploy.
 
-Once a day, at the time set in `vercel.json`, Vercel calls `/api/cron/social-folders`. It gets the private records sheet ready, writes the monthly report emails at the start of the month, and makes the upload folders.
+Once a day, at the time set in `vercel.json`, Vercel calls `/api/cron/social-folders`. It gets the private records sheet (or the database's tables) ready, writes the monthly report emails at the start of the month, and makes the upload folders.
 
 ### 5. Before locations use the newer pages
 
@@ -314,9 +342,12 @@ lib/session.ts        who's signed in, and whether they're still allowed
 lib/place.ts          which location a page or a save is for
 lib/drive.ts          reads the Drive folder tree into a cached index
 lib/library.ts        the library as one person sees it: names, tags, end dates, locks
-lib/tabs.ts           the tabs of the settings sheet; settings.ts reads them
-lib/tables.ts         the tabs of the private records sheet; records.ts reads and saves them
-lib/sheet-write.ts    saves to both sheets
+lib/tabs.ts           what HQ writes, tab by tab; settings.ts reads it
+lib/tables.ts         the private records, tab by tab; records.ts reads and saves them
+lib/sheet-write.ts    saves to the sheets, or the database once the records have moved
+lib/records-home.ts   says which of the two is in use
+lib/db.ts             the database connection, and making its tables; db-store.ts reads and saves rows
+lib/move.ts           the one-time move from the sheets to the database
 lib/fund.ts           the go-to-market fund and franchise minimum math
 lib/uploads.ts        upload folders, resumable uploads to Drive, reviews
 lib/videos.ts         the editing board and finished videos
@@ -327,7 +358,7 @@ tests/                npm test
 auth.ts               Google sign-in (Auth.js)
 ```
 
-Built with Next.js 15, Auth.js, the Google Drive and Sheets APIs, SendGrid and the Claude API. There's no database.
+Built with Next.js 15, Auth.js, the Google Drive and Sheets APIs, Postgres, SendGrid and the Claude API.
 
 ## What's next
 

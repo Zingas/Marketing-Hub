@@ -143,7 +143,7 @@ describe("the settings sheet as it is today", () => {
   it("adds the new columns the first time it saves, and keeps what was there", async () => {
     const { settings, write, tabs } = await copyOfHub();
     const rows = await write.readRows(tabs.TABS.locations);
-    await write.updateRow(tabs.TABS.locations, rows[0].row, [...rows[0].values.slice(0, 5), "Vero", "Central Beach", "2"]);
+    await write.updateRow(tabs.TABS.locations, rows[0], [...rows[0].values.slice(0, 5), "Vero", "Central Beach", "2"]);
     expect(google.tab("settings", "Locations").columnCount).toBe(8);
     expect(google.tab("settings", "Locations").rows[0]).toEqual([...tabs.TABS.locations.headers]);
     expect((await settings.getSettings()).locations).toMatchObject([{ displayName: "Vero Beach", neighborhood: "Central Beach", territories: 2 }]);

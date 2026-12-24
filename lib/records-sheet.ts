@@ -1,5 +1,6 @@
 import "server-only";
 import { config, isDemo } from "./config";
+import { databaseConnected } from "./db";
 import { googleFetch, googleJson } from "./google";
 
 // Finds the private Google Sheet that holds budgets, partners, requests and emails. It isn't
@@ -15,10 +16,15 @@ const MISSING_MS = 30 * 1000;
 export class RecordsNotPrivate extends Error {}
 
 export function recordsEnabled() {
-  return isDemo || Boolean(config.recordsSheetId || config.uploadsFolderId);
+  return isDemo || databaseConnected() || Boolean(config.recordsSheetId || config.uploadsFolderId);
 }
 
 let known: { at: number; id: string | null } | null = null;
+
+/** Looks for the sheet again next time, in case another copy of the hub just made it. */
+export function forgetRecordsSheet() {
+  known = null;
+}
 
 async function lookUp(): Promise<string | null> {
   const q = `'${config.uploadsFolderId}' in parents and name = '${NAME}' and mimeType = '${SHEET}' and trashed = false`;

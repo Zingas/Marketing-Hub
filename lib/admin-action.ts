@@ -19,7 +19,7 @@ export function back(href: string, kind: "notice" | "error", message: string): n
 export function friendlyError(error: unknown): string {
   if (error instanceof SheetWriteError) return error.message;
   console.error("Admin change failed:", error);
-  return "Google didn't save that change. Try again in a minute.";
+  return "That change wasn't saved. Try again in a minute.";
 }
 
 /** Runs a change and turns the outcome into a note on the page. */

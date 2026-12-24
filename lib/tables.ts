@@ -1,8 +1,9 @@
 import type { Tab } from "./tabs";
 
 // Records that belong to one location or that only HQ should see: budgets, partners, requests,
-// emails and so on. They live in their own private sheet, away from the settings sheet, because
-// that one sits in the Drive folder the library is read from (see lib/records-sheet.ts).
+// emails and so on. Until they move to the database (lib/records-home.ts) they live in their own
+// private sheet, away from the settings sheet, because that one sits in the Drive folder the
+// library is read from (see lib/records-sheet.ts).
 // Every cell is text. Column A is always the record's id.
 
 type Columns = { id: string } & Record<string, string>;

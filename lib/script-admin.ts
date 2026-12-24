@@ -101,7 +101,7 @@ export async function saveScript(input: ScriptInput, ref: string): Promise<boole
     }
     folder = folderFor(input.title, input.month, all.filter((s) => s !== old));
   }
-  await updateRow(TABS.scripts, row.row, toRow(input, folder));
+  await updateRow(TABS.scripts, row, toRow(input, folder));
   return !old.draft && old.month === input.month;
 }
 
@@ -119,7 +119,7 @@ export async function setScriptDraft(ref: string, draft: boolean): Promise<Scrip
   const script = parseScripts(rows.map((r) => r.values)).find((s) => s.ref === ref);
   if (!script) throw new SheetWriteError("That script can't be read. Make a new one instead.");
   if (!draft && !script.script && !script.notes.length) throw new SheetWriteError("Write the script or some filming notes before publishing.");
-  await updateRow(TABS.scripts, row.row, withStatus(row.values, script, draft));
+  await updateRow(TABS.scripts, row, withStatus(row.values, script, draft));
   return script;
 }
 
@@ -135,7 +135,7 @@ export async function publishDrafts(refs: string[]): Promise<Script[]> {
     const row = findRow(TABS.scripts, rows, ref);
     const script = all.find((s) => s.ref === ref)!;
     if (!script.script && !script.notes.length) throw new SheetWriteError(`"${script.title}" is empty. Write it or delete it, then publish the rest.`);
-    return { script, row: row.row, values: withStatus(row.values, script, false) };
+    return { script, row, values: withStatus(row.values, script, false) };
   });
   await updateRows(TABS.scripts, updates);
   return updates.map((u) => u.script);

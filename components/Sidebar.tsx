@@ -203,6 +203,7 @@ export function Sidebar({ location, videoMonths, libraryFolders, allowed, waitin
                   {item("/admin/files", "Library names and tags")}
                   {item("/admin/minimums", "Franchise minimums")}
                   {item("/admin/links", "Links")}
+                  {item("/admin/database", "Database")}
                 </>
               )}
               {driveLink && (
