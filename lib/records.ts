@@ -1,11 +1,14 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { isDemo } from "./config";
+import { ensureSchema } from "./db";
+import { dbTabs } from "./db-store";
 import { demoTab } from "./demo-sheet";
 import { googleJson } from "./google";
 import { invalidateRecords, recordsCache } from "./records-cache";
+import { recordsHome } from "./records-home";
 import { findRecordsSheet, recordsEnabled } from "./records-sheet";
-import { appendRow, ensureTab, readRows, SheetWriteError, updateRow } from "./sheet-write";
+import { appendRow, clearRow, ensureTab, readRows, SheetWriteError, StaleRow, updateRow } from "./sheet-write";
 import { TABLE_KEYS, TABLES, type Fields, type Rec, type Records, type Table, type TableKey } from "./tables";
 import { normalizeRow, rowRef } from "./tabs";
 
@@ -25,7 +28,7 @@ const toRow = <K extends TableKey>(key: K, fields: Partial<Fields<K>>) => (TABLE
 
 const parse = <K extends TableKey>(key: K, rows: string[][]) => rows.map((r) => toRecord(key, r)).filter((r) => (r as unknown as { id: string }).id);
 
-const empty = () => Object.fromEntries(TABLE_KEYS.map((k) => [k, []])) as unknown as Records;
+const empty = () => byKey(() => []) as unknown as Records;
 
 const SHAPE_MS = 10 * 60 * 1000;
 /** How many columns each tab has. Remembered only once every tab exists, since tabs never go away or shrink. */
@@ -41,31 +44,44 @@ async function tabWidths(id: string): Promise<Map<string, number>> {
   return widths;
 }
 
-/** Makes the private sheet and every tab in it, so the first person to save something doesn't wait for it. */
+/** Makes the database's tables, or the private sheet and every tab in it, so the first person to save something doesn't wait for it. */
 export async function prepareRecords() {
   if (isDemo || !recordsEnabled()) return;
+  if ((await recordsHome()) === "database") return ensureSchema();
   for (const k of TABLE_KEYS) await ensureTab(TABLES[k]);
 }
 
+const byKey = <T>(value: (k: TableKey, i: number) => T) => Object.fromEntries(TABLE_KEYS.map((k, i) => [k, value(k, i)])) as Record<TableKey, T>;
+
 async function load(): Promise<Records> {
-  const records = empty() as Record<TableKey, unknown>;
+  let rows: Record<TableKey, string[][]>;
   if (isDemo) {
-    for (const k of TABLE_KEYS) records[k] = parse(k, demoTab(TABLES[k]));
-    return records as Records;
+    rows = byKey((k) => demoTab(TABLES[k]));
+  } else if ((await recordsHome()) === "database") {
+    const tabs = await dbTabs(TABLE_KEYS.map((k) => TABLES[k]));
+    rows = byKey((_, i) => tabs[i]);
+  } else {
+    rows = await recordsSheetRows();
   }
+  return byKey((k) => parse(k, rows[k])) as unknown as Records;
+}
+
+/** Reads every tab of the private sheet that exists in one request. */
+export async function recordsSheetRows(): Promise<Record<TableKey, string[][]>> {
+  const rows = byKey((): string[][] => []);
   const id = await findRecordsSheet();
-  if (!id) return records as Records;
+  if (!id) return rows;
   const widths = await tabWidths(id);
   const present = TABLE_KEYS.filter((k) => widths.has(TABLES[k].title));
-  if (!present.length) return records as Records;
+  if (!present.length) return rows;
   const params = new URLSearchParams();
   for (const k of present) {
     const { title, headers } = TABLES[k] as Table;
     params.append("ranges", `'${title}'!A2:${String.fromCharCode(64 + Math.min(headers.length, widths.get(title)!))}`);
   }
   const data = await googleJson<{ valueRanges: { values?: string[][] }[] }>(`${SHEETS}/${id}/values:batchGet?${params}`);
-  present.forEach((k, i) => (records[k] = parse(k, data.valueRanges[i].values ?? [])));
-  return records as Records;
+  present.forEach((k, i) => (rows[k] = data.valueRanges[i].values ?? []));
+  return rows;
 }
 
 /**
@@ -111,11 +127,25 @@ export async function getRecordsFresh(): Promise<Records> {
 
 const newId = () => randomUUID().replace(/-/g, "").slice(0, 12);
 
-/** Adds a record and returns its id. */
+/** Adds a record and returns its id. A record that names its own id is left alone if someone just added it. */
 export async function addRecord<K extends TableKey>(key: K, fields: Partial<Fields<K>>): Promise<string> {
-  const id = (fields as { id?: string }).id || newId();
-  await appendRow(TABLES[key], toRow(key, { ...fields, id }));
+  const given = (fields as { id?: string }).id;
+  const id = given || newId();
+  await appendRow(TABLES[key], toRow(key, { ...fields, id })).catch((error) => {
+    if (!given || !(error instanceof StaleRow)) throw error;
+  });
   return id;
+}
+
+/** Runs a change again from the start if someone else saved the same record in the middle of it. */
+async function retry<T>(change: () => Promise<T>): Promise<T> {
+  for (let left = 3; ; left--) {
+    try {
+      return await change();
+    } catch (error) {
+      if (!(error instanceof StaleRow) || !left) throw error;
+    }
+  }
 }
 
 /** The row holding a record. Removed records leave a row with no id, so an empty id never matches. */
@@ -133,33 +163,35 @@ export async function changeRecord<K extends TableKey>(
   change: Partial<Fields<K>> | ((old: Rec<K>) => Partial<Fields<K>>),
   ref?: string,
 ): Promise<Rec<K>> {
-  const row = await rowOf(key, id);
-  const old = row ? toRecord(key, row.values) : null;
-  if (!row || !old || (ref !== undefined && old.ref !== ref)) throw new SheetWriteError(GONE);
-  const next = { ...old, ...(typeof change === "function" ? change(old) : change), id };
-  const values = toRow(key, next);
-  await updateRow(TABLES[key], row.row, values);
-  return toRecord(key, values);
+  return retry(async () => {
+    const row = await rowOf(key, id);
+    const old = row ? toRecord(key, row.values) : null;
+    if (!row || !old || (ref !== undefined && old.ref !== ref)) throw new SheetWriteError(GONE);
+    const next = { ...old, ...(typeof change === "function" ? change(old) : change), id };
+    const values = toRow(key, next);
+    await updateRow(TABLES[key], row, values);
+    return toRecord(key, values);
+  });
 }
 
 /** Changes the record with this id, or adds it if there isn't one. For records whose id means something, like a file's. */
 export async function putRecord<K extends TableKey>(key: K, id: string, change: Partial<Fields<K>>): Promise<void> {
-  const row = await rowOf(key, id);
-  if (row) await updateRow(TABLES[key], row.row, toRow(key, { ...toRecord(key, row.values), ...change, id }));
-  else await appendRow(TABLES[key], toRow(key, { ...change, id } as Partial<Fields<K>>));
+  await retry(async () => {
+    const row = await rowOf(key, id);
+    if (row) await updateRow(TABLES[key], row, toRow(key, { ...toRecord(key, row.values), ...change, id }));
+    else await appendRow(TABLES[key], toRow(key, { ...change, id } as Partial<Fields<K>>));
+  });
 }
 
-/**
- * Removes a record. Its row is emptied, not taken out, so the rows below don't move while
- * someone else is saving to one of them. `allowed` gets a last look at it, for checks like
- * "is it this person's location?".
- */
+/** Removes a record. `allowed` gets a last look at it, for checks like "is it this person's location?". */
 export async function dropRecord<K extends TableKey>(key: K, id: string, allowed: (old: Rec<K>) => boolean = () => true): Promise<Rec<K>> {
-  const row = await rowOf(key, id);
-  const old = row ? toRecord(key, row.values) : null;
-  if (!row || !old || !allowed(old)) throw new SheetWriteError(GONE);
-  await updateRow(TABLES[key], row.row, ["", "Removed"]);
-  return old;
+  return retry(async () => {
+    const row = await rowOf(key, id);
+    const old = row ? toRecord(key, row.values) : null;
+    if (!row || !old || !allowed(old)) throw new SheetWriteError(GONE);
+    await clearRow(TABLES[key], row);
+    return old;
+  });
 }
 
 export { SheetWriteError };
