@@ -40,6 +40,14 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 }
 
+/** The next Monday to Friday after a date. Holidays count as working days. */
+export function nextWeekday(date: string): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  do d.setUTCDate(d.getUTCDate() + 1);
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6);
+  return d.toISOString().slice(0, 10);
+}
+
 /** "2027-03-01" → "March 1, 2027"; with short, "Mar 1". */
 export function formatPlanDate(date: string, style: "long" | "short" = "long"): string {
   if (!date) return "";

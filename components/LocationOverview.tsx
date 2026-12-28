@@ -329,7 +329,7 @@ export async function LocationOverview({ viewer, location, settings, viewingAs, 
           <News items={news} read={news.filter((a) => hasRead(records.reads, a.id, viewer)).map((a) => a.id)} canMark={!viewingAs && !can(viewer, "allLocations")} />
 
           <section className="aside-block" aria-labelledby="asks-heading">
-            <h2 id="asks-heading">Your requests</h2>
+            <h2 id="asks-heading">Your questions and requests</h2>
             {requests.length > 0 ? (
               <ul className="plain-list">
                 {requests.slice(0, 4).map((r) => (
@@ -339,9 +339,9 @@ export async function LocationOverview({ viewer, location, settings, viewingAs, 
                 ))}
               </ul>
             ) : (
-              <p className="muted small">Need a wrap, a sign, an ad or a design? Ask and HQ picks it up.</p>
+              <p className="muted small">Have a question, or need a wrap, a sign, an ad or a design? Ask here and the marketing team picks it up.</p>
             )}
-            <Link href={href("/requests")}>{requests.length ? "See all requests" : "Make a request"}</Link>
+            <Link href={href("/requests")}>{requests.length ? "See all requests" : "Ask the marketing team"}</Link>
           </section>
         </aside>
       </div>

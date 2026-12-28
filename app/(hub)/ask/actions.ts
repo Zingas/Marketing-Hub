@@ -23,7 +23,7 @@ export async function askAction(question: string, location: string): Promise<Ask
   const asking = String(question).replace(/\s+/g, " ").trim().slice(0, 500);
   const { viewer, settings, place, canSwitch } = await openPlace("hub", String(location));
   if (!asking) return { error: "Type a question first." };
-  if (tooMany(viewer.email)) return { error: `That's ${PER_HOUR} questions in an hour. Give it a little while, or ask HQ on the Requests page.` };
+  if (tooMany(viewer.email)) return { error: `That's ${PER_HOUR} questions in an hour. Give it a little while, or ask HQ on the Questions and requests page.` };
   try {
     const [records, library] = await Promise.all([getRecords(), getLibrary()]);
     return await askHub({ viewer, settings, records, library, place: canSwitch && !location ? null : place, today: today() }, asking);

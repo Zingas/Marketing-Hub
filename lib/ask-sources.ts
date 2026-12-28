@@ -95,7 +95,7 @@ export function hubSources({ viewer, settings, records, library, place, today }:
       records.requests
         .filter((r) => sameName(r.location, place.name))
         .slice(-20)
-        .map((r) => `${r.title} (${r.kind.toLowerCase()}), asked ${formatPlanDate(r.createdOn)}: ${r.status}.${r.owner ? ` ${r.owner} has it.` : ""}${r.reply ? ` HQ said: ${r.reply}` : ""}`),
+        .map((r) => `${r.title} (${r.kind.toLowerCase()}), asked ${formatPlanDate(r.createdOn)}: ${r.status}.${r.owner ? ` ${r.owner} has it.` : ""}${[r.reply, ...records.requestNotes.filter((n) => n.request === r.id && n.side === "HQ").map((n) => n.text)].filter(Boolean).map((t) => ` HQ said: ${t}`).join("")}`),
     );
   } else if (across) {
     for (const m of [month, nextMonth(month)]) {

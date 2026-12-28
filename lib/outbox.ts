@@ -1,19 +1,21 @@
 import "server-only";
 import { isDemo } from "./config";
 import { today } from "./dates";
-import { reportEmail, reshootEmail, scriptsEmail, type Draft } from "./emails";
+import { answerEmail, reportEmail, requestEmail, reshootEmail, scriptsEmail, type Draft } from "./emails";
 import { hubLink } from "./hub-url";
 import { activeLocations, findLocation, isFor, ownersAt, scriptsFor, workersAt } from "./locations";
 import { emailEnabled, sendEmail } from "./mailer";
 import { addRecord, changeRecord, getRecordsFresh, recordsEnabled, SheetWriteError } from "./records";
+import { can } from "./permissions";
 import { getSettingsFresh } from "./settings";
+import { isClosed } from "./request-kinds";
 import type { Rec } from "./tables";
-import type { HubSettings, Script } from "./types";
+import type { HubSettings, HubUser, Script } from "./types";
 
 // Every email the hub writes waits here until HQ sends it. HQ can choose to let a kind of
 // email go out on its own (on the Emails page), and until then nothing leaves the hub.
 
-export const EMAIL_KINDS = { scripts: "New scripts", reshoot: "Reshoots", report: "Monthly reports" } as const;
+export const EMAIL_KINDS = { scripts: "New scripts", reshoot: "Reshoots", report: "Monthly reports", request: "New questions", answer: "Answers" } as const;
 export type EmailKind = keyof typeof EMAIL_KINDS;
 
 export const autoOption = (kind: EmailKind) => `email.auto.${kind}`;
@@ -133,6 +135,51 @@ export async function reshootAsked(settings: HubSettings, clip: { id: string; na
     return 1;
   });
   return written > 0;
+}
+
+/** The HQ person who gets new questions first, picked on the requests page. Null if nobody is, or they can't answer anymore. */
+export function firstResponder(settings: HubSettings, options: Rec<"options">[]): HubUser | null {
+  const email = options.find((o) => o.id === FIRST_RESPONDER)?.value;
+  return settings.users.find((u) => u.email === email && can(u, "review")) ?? null;
+}
+
+export const FIRST_RESPONDER = "requests.first";
+
+type Message = { id: string; by: string; text: string };
+
+/** After a location writes: a note to whoever has the request, the first responder, or everyone who answers requests. */
+export async function requestWritten(request: Rec<"requests">, message: Message | null) {
+  await quietly("request", async () => {
+    const [settings, { options }] = [await getSettingsFresh(), await getRecordsFresh()];
+    const team = settings.users.filter((u) => can(u, "review"));
+    const one = team.find((u) => request.owner && u.name === request.owner) ?? firstResponder(settings, options);
+    const to = one ? [one.email] : team.map((u) => u.email);
+    if (!to.length) return 0;
+    const place = findLocation(settings, request.location)?.displayName ?? request.location;
+    const url = await hubLink(`/requests#${request.id}`);
+    await hold(
+      "request",
+      `request/${message?.id ?? request.id}`,
+      request.location,
+      to,
+      requestEmail({ place, kind: request.kind, title: request.title, by: message?.by ?? request.createdBy, text: message?.text ?? request.details, neededBy: request.neededBy, url, added: Boolean(message) }),
+    );
+    return 1;
+  });
+}
+
+/** After HQ answers or closes a request: a note to the person who asked, or the location's owner if they've left. */
+export async function requestAnswered(request: Rec<"requests">, message: Message | null) {
+  await quietly("answer", async () => {
+    const settings = await getSettingsFresh();
+    const place = findLocation(settings, request.location);
+    if (!place) return 0;
+    const to = workersAt(settings, place.name).includes(request.askedBy) ? [request.askedBy] : ownersAt(settings, place.name);
+    if (!to.length) return 0;
+    const url = await hubLink(`/requests${isClosed(request.status) ? "?show=closed" : ""}#${request.id}`);
+    await hold("answer", `answer/${message?.id ?? `${request.id}/${request.status}`}`, place.name, to, answerEmail({ place: place.displayName, title: request.title, status: request.status, text: message?.text ?? "", url }));
+    return 1;
+  });
 }
 
 /** Sets aside an email that no longer applies, like a reshoot HQ took back. */

@@ -8,6 +8,7 @@ import { findLocation, monthsFor } from "@/lib/locations";
 import { currentMonth, monthLabel } from "@/lib/months";
 import { can, ROLE_LABELS, ROLES } from "@/lib/permissions";
 import { getRecordsOrEmpty } from "@/lib/records";
+import { needsReply } from "@/lib/request-kinds";
 import { getViewer } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 import { switchDemoRole } from "./demo-role";
@@ -67,7 +68,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
           allowed={{ hub, hq, review, editing: can(viewer, "editing"), money: can(viewer, "money"), allLocations: can(viewer, "allLocations") }}
           waiting={{
             emails: hq ? (records?.outbox.filter((e) => e.status === "Waiting" || e.status === "Failed").length ?? 0) : 0,
-            requests: records?.requests.filter((r) => r.status === "New").length ?? 0,
+            requests: records?.requests.filter(needsReply).length ?? 0,
             access: hq ? (records?.access.filter((a) => a.status === "New").length ?? 0) : 0,
             editing: records?.videos.filter((v) => v.stage === "Editing" && v.file).length ?? 0,
           }}

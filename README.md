@@ -13,7 +13,7 @@ Files live in **Google Drive**. The hub reads a single Drive folder and shows it
 | **Overview** (home) | "Hi, Zinga's of Vero Beach." The year-one plan, launch countdown, plan numbers, milestones, this month's videos, news and who has access |
 | **Videos** | The scripts HQ wrote for the location, with the town and neighborhood filled in. A filming screen scrolls the script in large type. Uploads are marked talking head or B-roll and checked for sideways video, quiet sound and wrong length first. Play back clips, read HQ's note, then copy the caption and press **Posted it** when the finished video comes back |
 | **Job photos** | Photos and clips without a script, tagged by product, town and before or after. Showing a home needs a tick that the homeowner said yes |
-| **Requests** | Ask for a wrap, sign, local ad, design or print order. Each request shows its status and who has it |
+| **Questions and requests** | Ask the marketing team a question, or for a wrap, sign, local ad, design or print order. Each one shows the conversation, its status and who has it |
 | **Calendar** | Filming, campaigns, home shows and print deadlines in one place |
 | **Referral partners** | The territory's builders, designers and landscapers, with call notes and next steps |
 | **Go-to-market fund** | Every sponsorship and local option the location has looked at, with costs. Tick the ones you choose and the page adds them up against the franchise minimum |
@@ -238,13 +238,15 @@ Franchisee Uploads (Shared Drive)/
 
 ### Email
 
-The hub writes three kinds of email: new scripts, reshoots, and monthly reports. **Nothing goes out until HQ presses Send** on the Emails page, where each one can be read and changed first. HQ can also let a kind of email send itself, one kind at a time. That's off to start with.
+The hub writes five kinds of email: new scripts, reshoots, monthly reports, new questions (to the marketing team) and answers (to the location). **Nothing goes out until HQ presses Send** on the Emails page, where each one can be read and changed first. HQ can also let a kind of email send itself, one kind at a time. That's off to start with.
 
 Sending uses SendGrid. Until it's set up, emails only collect on the page.
 
 1. In SendGrid, verify the address or domain the emails come from.
 2. Make an API key that has only **Mail Send** access.
 3. In Vercel, set `SENDGRID_API_KEY` and `HUB_EMAIL_FROM`, and `HUB_EMAIL_REPLY_TO` if replies should go somewhere else. Set `HUB_URL` to the hub's address so the links in emails are right.
+
+For the question and answer emails to be useful, let those two kinds send themselves once SendGrid is set up. On the Questions and requests page, an HQ admin picks who gets new questions first. Until someone is picked, the email goes to every HQ admin and reviewer. An answer is due by the end of the next business day, and the page flags the ones that are late.
 
 Report emails for last month are written at the start of each month, for locations that are Open.
 

@@ -3026,6 +3026,12 @@ fieldset.field legend {
   white-space: pre-line;
 }
 
+/* A message in a request's conversation. */
+.record-text.message {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
 .record-url {
   overflow-wrap: anywhere;
 }

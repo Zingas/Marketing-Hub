@@ -140,7 +140,7 @@ export function Sidebar({ location, videoMonths, libraryFolders, allowed, waitin
                 item("/videos", "Videos")
               )}
               {item("/jobs", "Job photos")}
-              {item("/requests", "Requests", { count: waiting.requests })}
+              {item("/requests", "Questions and requests", { count: waiting.requests })}
               {item("/calendar", "Calendar")}
               {item("/partners", "Referral partners")}
             </ul>

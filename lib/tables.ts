@@ -54,7 +54,14 @@ export const TABLES = {
     createdOn: "Created on",
     createdBy: "Created by",
     updatedOn: "Updated on",
+    askedAt: "Asked at",
+    askedBy: "Asked by email",
+    waitingSince: "Waiting since",
+    /** Changes with every message, so an answer written before the newest one is refused. */
+    lastMessage: "Last message at",
   }),
+  /** The conversation on a request, oldest first. `side` is "HQ" or "Location". */
+  requestNotes: table("Request messages", { id: "ID", request: "Request", at: "At", by: "By", side: "Side", text: "Message" }),
   events: table("Calendar", { id: "ID", date: "Date", end: "End", title: "Title", kind: "Kind", locations: "Locations", note: "Note" }),
   partners: table("Partners", {
     id: "ID",

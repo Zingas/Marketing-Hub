@@ -20,6 +20,8 @@ const WHEN: Record<EmailKind, string> = {
   scripts: "When you publish scripts. One email for each location, with that month's list and a link to film them.",
   reshoot: "When you ask for a reshoot. Your note goes to the owner with a link to the clip.",
   report: "On the first of the month. Tells each open location its one-page report is ready.",
+  request: "When a location asks something or writes back. Goes to whoever has it, so the team knows to answer.",
+  answer: "When you answer or close a request. Goes to the person who asked.",
 };
 
 export default async function EmailsPage({ searchParams }: Props) {

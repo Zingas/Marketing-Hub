@@ -108,6 +108,11 @@ export const DEMO_RECORDS: { [K in TableKey]?: Partial<Fields<K>>[] } = {
     { id: "r1", location: vero, kind: "Yard or job sign", title: "Yard signs with our phone number", details: "About 25 signs, 18 by 24, for our first installs.", neededBy: "2027-02-15", status: "In progress", owner: "Riley Brooks", reply: "Proof coming this week.", createdOn: "2026-12-15", createdBy: "Taylor Quinn", updatedOn: "2026-12-18" },
     { id: "r2", location: nash, kind: "Local ad", title: "Half-page ad for the spring home show guide", details: "7.5 by 4.75 inches, PDF, no bleed.", neededBy: "2027-01-20", status: "New", createdOn: "2026-12-21", createdBy: "Sam Carter", updatedOn: "2026-12-21" },
     { id: "r3", location: omaha, kind: "Vehicle wrap", title: "Wrap for the second van", neededBy: "2027-01-30", status: "Done", owner: "Alex Rivera", reply: "Sent to the wrap shop on the 14th.", createdOn: "2026-12-01", createdBy: "Jordan Lee", updatedOn: "2026-12-14" },
+    { id: "r4", location: vero, kind: "Question", title: "Can our ads target part of a ZIP code?", details: "Half of 32963 is too far for us to drive.", status: "In progress", owner: "Riley Brooks", createdOn: "2026-12-17", askedAt: "2026-12-17T15:10:00.000Z", createdBy: "Taylor Quinn", askedBy: "owner.verobeach@example.com", waitingSince: "2026-12-18T19:30:00.000Z", updatedOn: "2026-12-18" },
+  ],
+  requestNotes: [
+    { id: "m1", request: "r4", at: "2026-12-17T18:05:00.000Z", by: "Riley Brooks", side: "HQ", text: "Which side of the bridge do you want to keep?" },
+    { id: "m2", request: "r4", at: "2026-12-18T19:30:00.000Z", by: "Taylor Quinn", side: "Location", text: "The beach side, please." },
   ],
   events: [
     { id: "e1", date: "2027-01-11", title: "Paid ads start", kind: "Campaign", note: "Vero Beach goes first." , locations: vero },
