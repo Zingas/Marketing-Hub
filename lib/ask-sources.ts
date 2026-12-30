@@ -4,7 +4,7 @@ import { BRAND_COLORS, COLOR_RULE, LOGO_FILES, LOGO_RULE, TYPE_RULE, VOICE_PAIRS
 import { calendarFor } from "./calendar";
 import { formatPlanDate } from "./dates";
 import { folderPath } from "./drive";
-import { chosenTotals, moneyPlan } from "./fund";
+import { chosenTotals, moneyPlan, optionStatus } from "./fund";
 import { currentWrap } from "./library-view";
 import { planFor, scriptsFor } from "./locations";
 import { formatCents } from "./money";
@@ -63,7 +63,7 @@ export function hubSources({ viewer, settings, records, library, place, today }:
       const totals = chosenTotals(m.items, m.checks);
       add("Go-to-market fund", at("/fund"), [
         totals.count > 0 && `${totals.count} local marketing options are chosen, for ${dollars(totals.total)} in all.`,
-        ...m.items.map((i, n) => `${m.options[n].name}: ${dollars(i.total)}, ${i.chosen ? "chosen" : "looked at but not chosen"}.${m.options[n].note ? ` ${m.options[n].note}` : ""}`),
+        ...m.items.map((i, n) => `${m.options[n].name}: ${dollars(i.total)}, ${i.chosen ? "chosen" : "looked at but not chosen"}.${m.options[n].signedOn && i.chosen ? ` ${optionStatus(m.options[n])} ${formatPlanDate(m.options[n].signedOn)}.` : ""}${m.options[n].note ? ` ${m.options[n].note}` : ""}`),
         ...m.checks.map((c) => {
           const each = c.rule.basis === "month" ? "a month" : "for the whole stretch";
           const first = c.months[0];

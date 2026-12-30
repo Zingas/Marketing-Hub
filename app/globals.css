@@ -1842,6 +1842,11 @@ p {
   color: #7a5527;
 }
 
+.pill.short {
+  background: #f8e1d6;
+  color: #8a3a12;
+}
+
 .pill.archived {
   background: #e9e9ec;
   color: #5b6270;
@@ -4232,4 +4237,34 @@ ul.ask-sources {
   .report a {
     text-decoration: none;
   }
+}
+
+/* HQ's spend tracker. */
+.block {
+  display: block;
+}
+
+.watch-reasons {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  max-width: 52ch;
+}
+
+.data-table td.unsplit {
+  text-align: center;
+}
+
+.fund-row .pill {
+  justify-self: start;
+}
+
+.ov-card form h3 {
+  margin: 24px 0 10px;
+}
+
+.ov-card form .hint + .field {
+  margin-top: 20px;
 }

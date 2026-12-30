@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { attempt, field, friendlyError, save, type SaveResult } from "@/lib/admin-action";
-import { date, line, money, needed, pick, text, whole } from "@/lib/form";
+import { date, line, link, money, needed, pick, text, whole } from "@/lib/form";
 import { BILLING, FUND_KINDS } from "@/lib/fund";
 import { can } from "@/lib/permissions";
 import { actAt, checkOurs } from "@/lib/place";
@@ -17,7 +17,12 @@ function itemFrom(form: FormData, viewer: Viewer) {
   if (!cost) throw new SheetWriteError("Add what it costs. A quote or a good guess is fine.");
   const months = billing === "Every month" ? whole(form, "months", "The number of months", 60) : "";
   if (billing === "Every month" && !Number(months)) throw new SheetWriteError("Say how many months you'd pay for it.");
+  const signedOn = date(form, "signedOn", "The day it was signed");
   return {
+    // A signed agreement is a commitment, so it always counts as chosen.
+    ...(signedOn ? { chosen: "yes" } : {}),
+    signedOn,
+    agreement: link(form, "agreement"),
     name: needed(form, "name", "Give it a name, like the team or the magazine.", 120),
     kind: pick(form, "kind", FUND_KINDS, "Something else"),
     cost,
@@ -48,7 +53,7 @@ export async function saveItemAction(form: FormData): Promise<SaveResult> {
       );
       return `Saved ${item.name}.`;
     }
-    const chosen = field(form, "chosen") === "yes" ? "yes" : "";
+    const chosen = item.signedOn || field(form, "chosen") === "yes" ? "yes" : "";
     await addRecord("fund", { ...item, chosen, location: place.name, addedBy: viewer.name });
     return chosen ? `Added ${item.name} and counted it.` : `Added ${item.name}. Check it when you decide to do it.`;
   });
@@ -60,6 +65,7 @@ export async function chooseAction(form: FormData): Promise<SaveResult> {
   try {
     await changeRecord("fund", field(form, "id"), (old) => {
       checkOurs(old, place);
+      if (old.signedOn && field(form, "chosen") !== "yes") throw new SheetWriteError(`${old.name} has a signed agreement. If it fell through, clear the signed date under Edit first.`);
       return { chosen: field(form, "chosen") === "yes" ? "yes" : "" };
     });
   } catch (error) {

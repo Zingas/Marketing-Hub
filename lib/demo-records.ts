@@ -28,7 +28,7 @@ export const DEMO_RECORDS: { [K in TableKey]?: Partial<Fields<K>>[] } = {
     { id: "territory.more", value: "20" },
   ],
   fund: [
-    { id: "f1", location: vero, name: "Riverside Theatre season program", kind: "Sponsorship", cost: "3200", billing: "One time", start: "2027-03-01", chosen: "yes", contact: "Dana Whitlock, 555-0142", note: "Full page in every program, plus two banners.", addedBy: "Taylor Quinn" },
+    { id: "f1", location: vero, name: "Riverside Theatre season program", kind: "Sponsorship", cost: "3200", billing: "One time", start: "2027-03-01", chosen: "yes", contact: "Dana Whitlock, 555-0142", note: "Full page in every program, plus two banners.", addedBy: "Taylor Quinn", signedOn: "2026-12-11", agreement: "https://example.com/agreement" },
     { id: "f2", location: vero, name: "Island living magazine, half page", kind: "Magazine or print ad", cost: "950", billing: "Every month", months: "6", start: "2027-02-01", chosen: "yes", note: "They want artwork by the 10th of the month before.", addedBy: "Taylor Quinn" },
     { id: "f3", location: vero, name: "Little League outfield sign", kind: "Sponsorship", cost: "600", billing: "One time", start: "2027-03-15", chosen: "yes", contact: "league@example.com", addedBy: "Casey Morgan" },
     { id: "f4", location: vero, name: "Spring home show booth", kind: "Home show or event", cost: "2800", billing: "One time", start: "2027-04-09", chosen: "yes", note: "10 by 10 corner booth.", hqNote: "Good fit. Ask for the aisle by the entrance.", addedBy: "Taylor Quinn" },
@@ -42,9 +42,9 @@ export const DEMO_RECORDS: { [K in TableKey]?: Partial<Fields<K>>[] } = {
     { id: "s3", location: vero, month: "2027-04", paidPlanned: "5600" },
     { id: "s4", location: vero, month: "2027-05", paidPlanned: "4000" },
     { id: "s5", location: vero, month: "2027-06", paidPlanned: "4800" },
-    { id: "s6", location: nash, month: "2026-10", paidPlanned: "2800", paidActual: "2910", localActual: "1650", revenue: "41000" },
-    { id: "s7", location: nash, month: "2026-11", paidPlanned: "2800", paidActual: "2745", localActual: "900", revenue: "58500" },
-    { id: "s8", location: nash, month: "2026-12", paidPlanned: "2600", paidActual: "1980", localActual: "1400" },
+    { id: "s6", location: nash, month: "2026-10", paidPlanned: "2800", meta: "1700", google: "960", simplifi: "250", agencyFees: "900", localOther: "750", revenue: "41000" },
+    { id: "s7", location: nash, month: "2026-11", paidPlanned: "2800", meta: "1605", google: "890", simplifi: "250", agencyFees: "900", localOther: "0", revenue: "58500" },
+    { id: "s8", location: nash, month: "2026-12", paidPlanned: "2600", meta: "1130", google: "850", simplifi: "0", agencyFees: "900", localOther: "500" },
     { id: "s9", location: omaha, month: "2026-11", paidPlanned: "5200", paidActual: "5105", localActual: "2300", revenue: "22400" },
   ],
   goals: [

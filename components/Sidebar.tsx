@@ -13,7 +13,7 @@ export interface SidebarProps {
   /** What this person may open (see lib/permissions.ts). */
   allowed: Record<"hub" | "hq" | "review" | "editing" | "money" | "allLocations", boolean>;
   /** How many things are waiting for HQ. */
-  waiting: Record<"emails" | "requests" | "access" | "editing", number>;
+  waiting: Record<"emails" | "requests" | "access" | "editing" | "spend", number>;
   driveLink: string | null;
 }
 
@@ -201,6 +201,7 @@ export function Sidebar({ location, videoMonths, libraryFolders, allowed, waitin
                   {item("/admin/locations", "Locations")}
                   {item("/admin/people", "People", { count: waiting.access })}
                   {item("/admin/files", "Library names and tags")}
+                  {item("/admin/spend", "Spend tracker", { count: waiting.spend })}
                   {item("/admin/minimums", "Franchise minimums")}
                   {item("/admin/links", "Links")}
                   {item("/admin/database", "Database")}

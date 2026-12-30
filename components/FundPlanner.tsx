@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 import { formatPlanDate } from "@/lib/dates";
-import { BILLING, checkPlan, chosenTotals, FUND_KINDS, monthMinimum, readItem, type PeriodCheck, type Rule, type StepDown } from "@/lib/fund";
+import { BILLING, checkPlan, chosenTotals, FUND_KINDS, monthMinimum, optionStatus, readItem, type PeriodCheck, type Rule, type StepDown } from "@/lib/fund";
 import { formatCents } from "@/lib/money";
 import { monthLabel } from "@/lib/months";
 import type { Rec } from "@/lib/tables";
@@ -41,6 +41,7 @@ export function FundPlanner(props: Props) {
   const items = shown.map((r) => readItem(r, launch));
   const checks = checkPlan({ launch, territories, rules, step, items, spend, thisMonth, through });
   const totals = chosenTotals(items, checks);
+  const signed = items.filter((i) => i.signed);
 
   const toggle = (id: string, chosen: boolean) => {
     const form = new FormData();
@@ -63,6 +64,11 @@ export function FundPlanner(props: Props) {
           <span>
             {totals.count} of {items.length} {items.length === 1 ? "option" : "options"} chosen
           </span>
+          {signed.length > 0 && (
+            <span>
+              {formatCents(signed.reduce((n, i) => n + i.total, 0))} of it has a signed agreement.
+            </span>
+          )}
           {totals.notCounted > 0 && <span>{formatCents(totals.notCounted)} of it doesn&rsquo;t count toward the minimum.</span>}
           {totals.outside > 0 && <span>{formatCents(totals.outside)} of it falls outside the months below.</span>}
         </div>
@@ -89,9 +95,9 @@ export function FundPlanner(props: Props) {
             <li key={o.id} className={o.chosen === "yes" ? "chosen" : undefined}>
               <div className="fund-row">
                 <label>
-                  <input type="checkbox" checked={o.chosen === "yes"} disabled={!canEdit} onChange={(e) => toggle(o.id, e.target.checked)} />
+                  <input type="checkbox" checked={o.chosen === "yes"} disabled={!canEdit || Boolean(o.signedOn && o.chosen === "yes")} onChange={(e) => toggle(o.id, e.target.checked)} />
                   <span>
-                    <strong>{o.name}</strong>
+                    <strong>{o.name}</strong> <span className={`pill${o.chosen !== "yes" ? "" : o.signedOn ? " open" : " pre-launch"}`}>{optionStatus(o)}</span>
                     <span className="muted small">
                       {o.kind}
                       {o.start ? `, from ${formatPlanDate(o.start)}` : launch ? ", no date yet, so counted from launch" : ""}
@@ -107,9 +113,19 @@ export function FundPlanner(props: Props) {
                   )}
                 </span>
               </div>
-              {(o.note || o.contact || o.hqNote || o.counts === "no") && (
+              {(o.signedOn || o.agreement || o.note || o.contact || o.hqNote || o.counts === "no") && (
                 <div className="fund-notes">
                   {o.counts === "no" && <p className="pill">Doesn&rsquo;t count toward the minimum</p>}
+                  {(o.signedOn || o.agreement) && (
+                    <p className="small">
+                      {o.signedOn && `Signed ${formatPlanDate(o.signedOn)}. `}
+                      {o.agreement && (
+                        <a href={o.agreement} target="_blank" rel="noreferrer">
+                          Open the agreement
+                        </a>
+                      )}
+                    </p>
+                  )}
                   {o.note && <p>{o.note}</p>}
                   {o.contact && <p className="muted small">Contact: {o.contact}</p>}
                   {o.hqNote && (
@@ -222,6 +238,16 @@ export function ItemFields({ id, item, hq }: { id: string; item?: Rec<"fund">; h
         <div className="field">
           <label htmlFor={`${id}-start`}>When it starts (optional)</label>
           <input id={`${id}-start`} name="start" type="date" defaultValue={item?.start ?? ""} />
+        </div>
+      </div>
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor={`${id}-signed`}>Agreement signed on (optional)</label>
+          <input id={`${id}-signed`} name="signedOn" type="date" defaultValue={item?.signedOn ?? ""} />
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-agreement`}>Link to the agreement (optional)</label>
+          <input id={`${id}-agreement`} name="agreement" maxLength={500} defaultValue={item?.agreement ?? ""} placeholder="A Drive link" autoComplete="off" />
         </div>
       </div>
       <div className="field">
