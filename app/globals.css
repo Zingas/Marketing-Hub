@@ -4233,3 +4233,35 @@ ul.ask-sources {
     text-decoration: none;
   }
 }
+
+/* ---- Team tasks ------------------------------------------------------------- */
+
+.team-stats {
+  margin: 14px 0 28px;
+}
+
+.team-stats li {
+  align-content: start;
+}
+
+.team-person {
+  margin-bottom: 30px;
+}
+
+.team-person h2 {
+  font-size: 1.25rem;
+}
+
+.team-person h2 .count {
+  margin-left: 6px;
+  font-family: var(--font-ui);
+  font-weight: 400;
+}
+
+.task-note {
+  display: block;
+}
+
+.team-load {
+  margin-top: 36px;
+}

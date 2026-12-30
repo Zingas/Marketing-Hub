@@ -191,6 +191,7 @@ export function Sidebar({ location, videoMonths, libraryFolders, allowed, waitin
           <div className="side-section">
             <p className="side-label">{allowed.review ? "HQ" : "Editing"}</p>
             <ul className="side-list">
+              {allowed.review && item("/admin/team", "Team tasks")}
               {allowed.review && item("/admin/videos", "Video reviews")}
               {item("/editing", "Editing board", { count: allowed.review ? waiting.editing : 0 })}
               {allowed.hq && (

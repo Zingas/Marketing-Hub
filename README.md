@@ -33,6 +33,7 @@ Files live in **Google Drive**. The hub reads a single Drive folder and shows it
 
 | Page | What it's for |
 |---|---|
+| **Team tasks** | Who on the team has what across every launch, what's overdue or coming up, and what nobody is named on. A copy of the task list to look at; tasks are assigned where they live |
 | **Video reviews** | Every location's clips for a month, script by script. Approve them or ask for a reshoot with a note |
 | **Editing board** | Approved clips move from Approved to Editing, Ready and Posted. Each video has an owner, a due date and a caption |
 | **Emails** | Every email the hub has written, waiting for someone to press Send |
@@ -159,6 +160,8 @@ If you do edit the sheet by hand, keep the tab names and column order. Don't cha
 ### Private records
 
 Budgets, spend, scorecards, partners, requests, emails, access requests, file tags and the rest are kept in a second sheet, away from the library folder. The hub makes it the first time it's needed: a sheet called **_Hub Records** in the uploads Shared Drive. Its tabs are listed in `lib/tables.ts`.
+
+The list on the **Team tasks** page is kept apart from those, as one file called **_Team tasks.csv** in the same Shared Drive. An HQ admin loads a new one at the bottom of the page and it replaces the old one (Drive keeps earlier versions). The first row names the columns: `Task`, `Launch`, `Person`, `Team`, `Workstream`, `Status`, `Due`, `Date note`, `Week`, `Link`, `As of`. `Task`, `Person`, `Status` and `Due` are required. `Week` is the number of weeks from the grand opening, shown when there's no due date. Finished tasks and milestones are left out. The page marks a list as old after 7 days.
 
 - It needs `HUB_UPLOADS_FOLDER_ID`. To use a sheet of your own, share it with the service account as Editor and set `HUB_RECORDS_SHEET_ID`.
 - The hub won't read or save to it if it's shared with anyone who has the link, or with the whole company. If that happens, the pages that need it say so.
