@@ -155,7 +155,7 @@ export async function requestWritten(request: Rec<"requests">, message: Message 
     const one = team.find((u) => request.owner && u.name === request.owner) ?? firstResponder(settings, options);
     const to = one ? [one.email] : team.map((u) => u.email);
     if (!to.length) return 0;
-    const place = findLocation(settings, request.location)?.displayName ?? request.location;
+    const place = findLocation(settings, request.location)?.displayName ?? (request.location || "an unknown location");
     const url = await hubLink(`/requests#${request.id}`);
     await hold(
       "request",

@@ -154,7 +154,7 @@ export default async function RequestsPage({ searchParams }: Props) {
                         <strong>{r.title}</strong>
                         <span className="muted small">
                           {r.kind}
-                          {canSwitch ? `, ${findLocation(settings, r.location)?.displayName ?? r.location}` : ""}, asked {r.askedAt ? formatMoment(r.askedAt) : formatPlanDate(r.createdOn, "short")}
+                          {canSwitch ? `, ${findLocation(settings, r.location)?.displayName ?? (r.location || "location not known")}` : ""}, asked {r.askedAt ? formatMoment(r.askedAt) : formatPlanDate(r.createdOn, "short")}
                           {r.createdBy ? ` by ${r.createdBy}` : ""}
                         </span>
                         {r.neededBy && (
@@ -167,10 +167,11 @@ export default async function RequestsPage({ searchParams }: Props) {
                             {replyLate(r, now) ? "Answer was due" : "Answer by"} {formatPlanDate(due, "short")}
                           </span>
                         )}
+                        {review && !r.location && <span className="warn small">The hub doesn&rsquo;t know who this is, so an answer here won&rsquo;t reach them. Reply where they wrote, and add them on the People page.</span>}
                         {r.details && <span className="record-text">{r.details}</span>}
                         {r.link && (
                           <a href={r.link} target="_blank" rel="noreferrer">
-                            Open the example
+                            {r.link.includes("cozee") ? "Open it in Cozee" : "Open the example"}
                           </a>
                         )}
                         {r.reply && (

@@ -12,13 +12,14 @@ import type { Viewer } from "./types";
 
 type Request = Rec<"requests">;
 
-/** Saves a new request, gives it to the first responder if HQ picked one, and lets the team know. */
-export async function sendRequest(viewer: Viewer, location: string, asked: Pick<Fields<"requests">, "kind" | "title" | "details" | "link" | "neededBy">): Promise<string> {
+/** Saves a new request, gives it to the first responder if HQ picked one, and lets the team know. `given` is an id from lib/inbound.ts, so a message delivered twice is saved once. */
+export async function sendRequest(viewer: Viewer, location: string, asked: Pick<Fields<"requests">, "kind" | "title" | "details" | "link" | "neededBy">, given?: string): Promise<string> {
   const now = new Date();
   const [settings, { options }] = [await getSettingsFresh(), await getRecordsFresh()];
   const first = firstResponder(settings, options);
   const id = await addRecord("requests", {
     ...asked,
+    ...(given ? { id: given } : {}),
     location,
     status: "New",
     owner: first ? first.name || first.email : "",
@@ -35,9 +36,9 @@ export async function sendRequest(viewer: Viewer, location: string, asked: Pick<
 }
 
 /** Adds a message and changes the request it's on. The message is saved first, so it can't be lost after the request is marked answered. */
-async function write(viewer: Viewer, side: "HQ" | "Location", id: string, text: string, change: (old: Request) => Partial<Fields<"requests">>, ref?: string) {
+async function write(viewer: Viewer, side: "HQ" | "Location", id: string, text: string, change: (old: Request) => Partial<Fields<"requests">>, ref?: string, noteId?: string) {
   const at = new Date().toISOString();
-  const note = text ? { id: await addRecord("requestNotes", { request: id, at, by: viewer.name, side, text }), by: viewer.name, text } : null;
+  const note = text ? { id: await addRecord("requestNotes", { ...(noteId ? { id: noteId } : {}), request: id, at, by: viewer.name, side, text }), by: viewer.name, text } : null;
   try {
     return { note, request: await changeRecord("requests", id, (old) => ({ ...change(old), ...(note ? { lastMessage: at } : {}) }), ref) };
   } catch (error) {
@@ -47,18 +48,18 @@ async function write(viewer: Viewer, side: "HQ" | "Location", id: string, text: 
 }
 
 /** The location adds to a request that's still open. */
-export async function addToRequest(viewer: Viewer, id: string, text: string, check: (old: Request) => void): Promise<void> {
+export async function addToRequest(viewer: Viewer, id: string, text: string, check: (old: Request) => void, noteId?: string): Promise<void> {
   if (!text) throw new SheetWriteError("Write your message first.");
   const { note, request } = await write(viewer, "Location", id, text, (old) => {
     check(old);
     if (isClosed(old.status)) throw new SheetWriteError("That request is already closed. Send a new one instead.");
     return { status: old.status === "Waiting on you" ? "In progress" : old.status, waitingSince: old.waitingSince || new Date().toISOString(), updatedOn: today() };
-  });
+  }, undefined, noteId);
   await requestWritten(request, note);
 }
 
 /** HQ sets where a request stands, who has it, and writes to the location. */
-export async function answerRequest(viewer: Viewer, id: string, answer: { status: RequestStatus; owner: string; text: string }, ref: string): Promise<Request> {
+export async function answerRequest(viewer: Viewer, id: string, answer: { status: RequestStatus; owner: string; text: string }, ref: string, noteId?: string): Promise<Request> {
   let was = "";
   const { note, request } = await write(
     viewer,
@@ -77,6 +78,7 @@ export async function answerRequest(viewer: Viewer, id: string, answer: { status
       };
     },
     ref,
+    noteId,
   );
   if (note || (request.status !== was && isClosed(request.status))) await requestAnswered(request, note);
   return request;

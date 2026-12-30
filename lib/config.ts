@@ -45,6 +45,11 @@ export const config = {
   emailKey: process.env.SENDGRID_API_KEY ?? "",
   emailFrom: process.env.HUB_EMAIL_FROM ?? "",
   emailReplyTo: process.env.HUB_EMAIL_REPLY_TO ?? "",
+  /** Questions from outside the hub. Without its secret, each door stays shut. */
+  inboundSecret: process.env.HUB_INBOUND_SECRET ?? "",
+  cozeeSecret: process.env.HUB_COZEE_SECRET ?? "",
+  /** Email domains only locations use, so a question from one is kept even if the person isn't in the hub yet. */
+  locationDomains: list(process.env.HUB_LOCATION_DOMAINS ?? "zingas.com"),
   /** Ask the hub and the library suggestions. Both settings are needed. */
   aiKey: process.env.ANTHROPIC_API_KEY ?? "",
   aiModel: process.env.HUB_AI_MODEL ?? "",

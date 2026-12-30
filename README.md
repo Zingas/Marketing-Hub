@@ -248,6 +248,16 @@ Sending uses SendGrid. Until it's set up, emails only collect on the page.
 
 For the question and answer emails to be useful, let those two kinds send themselves once SendGrid is set up. On the Questions and requests page, an HQ admin picks who gets new questions first. Until someone is picked, the email goes to every HQ admin and reviewer. An answer is due by the end of the next business day, and the page flags the ones that are late.
 
+### Questions by email and Cozee
+
+Locations can also ask by emailing the marketing address or writing in a Cozee channel. Each message shows up on **Questions and requests**, and a reply joins the question it's about. The team answers in the hub.
+
+- **Who counts.** Emails from people on the People page who can send requests, plus anyone at a domain in `HUB_LOCATION_DOMAINS`. Everyone else's email is left in the inbox, and so is the team's own. Cozee sends a name and no email, so people are matched by the name on the People page.
+- **People the hub doesn't know** still get a question, marked "location not known". Answers in the hub can't reach them.
+- **Team replies in a Cozee thread** are saved as the answer. Replies sent from Gmail aren't seen by the hub.
+- **Email:** set `HUB_INBOUND_SECRET`. A Zapier workflow watches a mailbox in the marketing group and posts each email to `/api/inbound/email` as JSON (`id`, `thread`, `from`, `fromName`, `subject`, `text`, `files`), with the header `Authorization: Bearer <the secret>`.
+- **Cozee:** make an outgoing webhook to `/api/inbound/cozee` for `chat.activity`, limited to the one channel and to messages and thread replies. Then put its signing secret in `HUB_COZEE_SECRET` and redeploy. Until then only Cozee's test gets in.
+
 Report emails for last month are written at the start of each month, for locations that are Open.
 
 ### AI
@@ -310,6 +320,7 @@ A franchisee without a Google account can make one for their existing email at [
 | `HUB_RECORDS_SHEET_ID` | Optional. A sheet of your own for [private records](#private-records) |
 | `DATABASE_URL` | Optional. Set by Vercel when you connect a [database](#database) |
 | `SENDGRID_API_KEY`, `HUB_EMAIL_FROM`, `HUB_EMAIL_REPLY_TO` | Optional. For [email](#email) |
+| `HUB_INBOUND_SECRET`, `HUB_COZEE_SECRET`, `HUB_LOCATION_DOMAINS` | Optional. For [questions by email and Cozee](#questions-by-email-and-cozee) |
 | `ANTHROPIC_API_KEY`, `HUB_AI_MODEL` | Optional. For [AI](#ai) |
 | `HUB_URL` | The hub's address, like `https://hub.zingashome.com`, for links in emails |
 
