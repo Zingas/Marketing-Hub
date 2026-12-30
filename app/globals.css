@@ -4268,3 +4268,9 @@ ul.ask-sources {
 .ov-card form .hint + .field {
   margin-top: 20px;
 }
+
+.fund-asks {
+  margin: 8px 0 0 34px;
+  padding: 0;
+  list-style: none;
+}

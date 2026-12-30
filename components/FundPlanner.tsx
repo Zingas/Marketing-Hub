@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
+import { asksFor, PIECE_NAMES } from "@/lib/creative";
 import { formatPlanDate } from "@/lib/dates";
 import { BILLING, checkPlan, chosenTotals, FUND_KINDS, monthMinimum, optionStatus, readItem, type PeriodCheck, type Rule, type StepDown } from "@/lib/fund";
 import { formatCents } from "@/lib/money";
@@ -29,11 +30,15 @@ interface Props {
   choose: (form: FormData) => Result;
   save: (form: FormData) => Result;
   remove: (form: FormData) => Promise<void>;
+  /** Creative asked for on these options. */
+  requests: Rec<"requests">[];
+  requestsHref: string;
+  ask: (form: FormData) => Result;
 }
 
 /** The list of options with a checkbox each. The totals move as soon as a box is checked. */
 export function FundPlanner(props: Props) {
-  const { location, options, spend, rules, step, launch, territories, thisMonth, through, canEdit, hq, spendHref, choose, save, remove } = props;
+  const { location, options, spend, rules, step, launch, territories, thisMonth, through, canEdit, hq, spendHref, choose, save, remove, requests, requestsHref, ask } = props;
   const [shown, flip] = useOptimistic(options, (list, change: { id: string; chosen: string }) => list.map((o) => (o.id === change.id ? { ...o, chosen: change.chosen } : o)));
   const [, start] = useTransition();
   const [problem, setProblem] = useState("");
@@ -135,6 +140,34 @@ export function FundPlanner(props: Props) {
                   )}
                 </div>
               )}
+              {asksFor(requests, o.id).length > 0 && (
+                <ul className="fund-asks">
+                  {asksFor(requests, o.id).map((r) => (
+                    <li key={r.id}>
+                      <Link href={`${requestsHref}#${r.id}`}>{r.title}</Link>{" "}
+                      <span className="muted small">
+                        {r.status}
+                        {r.neededBy ? `, needed by ${formatPlanDate(r.neededBy)}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {canEdit && (
+                <details className="edit-row" key={`ask-${asksFor(requests, o.id).length}`}>
+                  <summary>
+                    Ask for creative<span className="visually-hidden"> for {o.name}</span>
+                  </summary>
+                  <SaveForm action={ask}>
+                    <input type="hidden" name="id" value={o.id} />
+                    <input type="hidden" name="location" value={location} />
+                    <CreativeFields id={`ask-${o.id}`} />
+                    <button type="submit" className="button">
+                      Send it to the marketing team
+                    </button>
+                  </SaveForm>
+                </details>
+              )}
               {canEdit && (
                 <details className="edit-row">
                   <summary>
@@ -194,6 +227,46 @@ function Period({ check, spendHref }: { check: PeriodCheck; spendHref: string })
       {rule.percent > 0 && <p className="muted small">The minimum is {rule.percent}% of net revenue when that comes to more.</p>}
       <Link href={spendHref}>See it month by month</Link>
     </section>
+  );
+}
+
+/** What the marketing team needs to know to make a piece. */
+function CreativeFields({ id }: { id: string }) {
+  return (
+    <>
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor={`${id}-piece`}>What you need</label>
+          <select id={`${id}-piece`} name="piece">
+            {PIECE_NAMES.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-by`}>Needed by</label>
+          <input id={`${id}-by`} name="neededBy" type="date" required />
+        </div>
+      </div>
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor={`${id}-size`}>Size or specs (optional)</label>
+          <input id={`${id}-size`} name="size" maxLength={300} placeholder="Half page, 7.5 by 4.9 inches, PDF" autoComplete="off" />
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-quantity`}>How many to print (optional)</label>
+          <input id={`${id}-quantity`} name="quantity" maxLength={60} autoComplete="off" />
+        </div>
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-words`}>What it should say or show (optional)</label>
+        <textarea id={`${id}-words`} name="words" rows={3} maxLength={2000} />
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-link`}>Link to their spec sheet (optional)</label>
+        <input id={`${id}-link`} name="link" maxLength={500} placeholder="https://" autoComplete="off" />
+      </div>
+    </>
   );
 }
 

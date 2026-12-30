@@ -13,7 +13,7 @@ import type { Viewer } from "./types";
 type Request = Rec<"requests">;
 
 /** Saves a new request, gives it to the first responder if HQ picked one, and lets the team know. `given` is an id from lib/inbound.ts, so a message delivered twice is saved once. */
-export async function sendRequest(viewer: Viewer, location: string, asked: Pick<Fields<"requests">, "kind" | "title" | "details" | "link" | "neededBy">, given?: string): Promise<string> {
+export async function sendRequest(viewer: Viewer, location: string, asked: Pick<Fields<"requests">, "kind" | "title" | "details" | "link" | "neededBy"> & { fund?: string }, given?: string): Promise<string> {
   const now = new Date();
   const [settings, { options }] = [await getSettingsFresh(), await getRecordsFresh()];
   const first = firstResponder(settings, options);
@@ -59,7 +59,7 @@ export async function addToRequest(viewer: Viewer, id: string, text: string, che
 }
 
 /** HQ sets where a request stands, who has it, and writes to the location. */
-export async function answerRequest(viewer: Viewer, id: string, answer: { status: RequestStatus; owner: string; text: string }, ref: string, noteId?: string): Promise<Request> {
+export async function answerRequest(viewer: Viewer, id: string, answer: { status: RequestStatus; owner: string; text: string; cozee?: string }, ref: string, noteId?: string): Promise<Request> {
   let was = "";
   const { note, request } = await write(
     viewer,
@@ -74,6 +74,7 @@ export async function answerRequest(viewer: Viewer, id: string, answer: { status
         status: answer.status === "New" && answer.text ? "In progress" : answer.status,
         owner: answer.owner || (answer.text ? viewer.name : ""),
         waitingSince: answer.text || isClosed(answer.status) ? "" : old.waitingSince,
+        ...(answer.cozee === undefined ? {} : { cozee: answer.cozee }),
         updatedOn: today(),
       };
     },

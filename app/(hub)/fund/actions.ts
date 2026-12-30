@@ -2,11 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { attempt, field, friendlyError, save, type SaveResult } from "@/lib/admin-action";
+import { today } from "@/lib/dates";
+import { creativeBrief, PIECE_NAMES } from "@/lib/creative";
 import { date, line, link, money, needed, pick, text, whole } from "@/lib/form";
 import { BILLING, FUND_KINDS } from "@/lib/fund";
 import { can } from "@/lib/permissions";
 import { actAt, checkOurs } from "@/lib/place";
-import { addRecord, changeRecord, dropRecord, SheetWriteError } from "@/lib/records";
+import { addRecord, changeRecord, dropRecord, getRecordsFresh, SheetWriteError } from "@/lib/records";
+import { sendRequest } from "@/lib/requests";
 import type { Viewer } from "@/lib/types";
 
 const PAGE = "/fund";
@@ -72,6 +75,22 @@ export async function chooseAction(form: FormData): Promise<SaveResult> {
     return { error: friendlyError(error) };
   }
   revalidatePath(PAGE);
+}
+
+/** Asks for an ad, sign or print piece for one option. It lands with the team's other requests. */
+export async function askCreativeAction(form: FormData): Promise<SaveResult> {
+  const { viewer, place, page } = await actAt("moneyEdit", form, PAGE);
+  return save(page, async () => {
+    const option = (await getRecordsFresh()).fund.find((f) => f.id === field(form, "id"));
+    if (!option) throw new SheetWriteError("That option isn't on the list anymore. Reload the page.");
+    checkOurs(option, place);
+    const neededBy = date(form, "neededBy", "The date you need it by");
+    if (!neededBy) throw new SheetWriteError("Add the date you need it by, so the team can plan it.");
+    if (neededBy < today()) throw new SheetWriteError("The date you need it by has already passed.");
+    const brief = creativeBrief(option, { piece: pick(form, "piece", PIECE_NAMES, "Something else"), size: line(form, "size", 300), quantity: line(form, "quantity", 60), words: text(form, "words", 2000) });
+    await sendRequest(viewer, place.name, { ...brief, link: link(form, "link"), neededBy, fund: option.id });
+    return `Sent to the marketing team: ${brief.title}.`;
+  });
 }
 
 export async function removeItemAction(form: FormData) {

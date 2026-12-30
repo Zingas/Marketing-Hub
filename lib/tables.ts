@@ -59,6 +59,9 @@ export const TABLES = {
     waitingSince: "Waiting since",
     /** Changes with every message, so an answer written before the newest one is refused. */
     lastMessage: "Last message at",
+    /** The go-to-market option it's for, when it was asked for there. */
+    fund: "Fund option",
+    cozee: "Cozee task",
   }),
   /** The conversation on a request, oldest first. `side` is "HQ" or "Location". */
   requestNotes: table("Request messages", { id: "ID", request: "Request", at: "At", by: "By", side: "Side", text: "Message" }),

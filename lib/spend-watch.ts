@@ -102,6 +102,7 @@ export function watchLocation(records: MoneyRecords, place: HubLocation, now: st
   const tally = (items: MoneyPlan["items"]) => ({ count: items.length, cents: items.reduce((n, i) => n + i.total, 0) });
   const committed = tally(plan.items.filter((i) => i.chosen));
   const signed = tally(plan.items.filter((i) => i.signed));
+  if (!plan.items.length) notes.push("No local options listed yet.");
   const unsigned = committed.count - signed.count;
   if (unsigned) notes.push(`No signed agreement on file for ${unsigned} of ${committed.count} commitments.`);
 
@@ -114,6 +115,39 @@ export function watchAll(settings: HubSettings, records: MoneyRecords, now: stri
   return activeLocations(settings)
     .map((l) => watchLocation(records, l, now))
     .sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || a.place.displayName.localeCompare(b.place.displayName));
+}
+
+export interface LocalPiece {
+  place: HubLocation;
+  option: Records["fund"][number];
+  cents: number;
+  /** The months it's paid in. */
+  first: string;
+  last: string;
+}
+
+/** What locations have chosen that's running now or still to come, soonest first. These are the non-digital pieces to plan around. */
+export function localPieces(watches: Watch[], now: string): LocalPiece[] {
+  return watches
+    .flatMap(({ place, plan }) =>
+      plan.items.flatMap((item, i) => {
+        const months = Object.keys(item.byMonth).sort();
+        return item.chosen ? [{ place, option: plan.options[i], cents: item.total, first: months[0] ?? "", last: months[months.length - 1] ?? "" }] : [];
+      }),
+    )
+    .filter((p) => !p.last || p.last >= now)
+    .sort((a, b) => (a.option.start || a.first || "9").localeCompare(b.option.start || b.first || "9") || a.place.displayName.localeCompare(b.place.displayName));
+}
+
+/** Each location's launch window, added up: planned, signed and spent. */
+export function launchTallies(watches: Watch[]) {
+  return watches.flatMap(({ place, plan }) => {
+    const check = plan.checks.find((c) => c.rule.basis === "period" && c.months.length);
+    if (!check) return [];
+    const inWindow = new Set(check.months.map((m) => m.month));
+    const signed = plan.items.filter((i) => i.signed && i.counts).reduce((n, i) => n + Object.entries(i.byMonth).reduce((s, [m, c]) => s + (inWindow.has(m) ? c : 0), 0), 0);
+    return [{ place, check, signed }];
+  });
 }
 
 export const isAlert = (level: Level) => level === "short" || level === "close" || level === "missing";

@@ -94,7 +94,7 @@ export async function answerAction(form: FormData): Promise<SaveResult> {
   const back = field(form, "back");
   return save(/^\/requests(\?|$)/.test(back) ? back : PAGE, async () => {
     const status = pick(form, "status", REQUEST_STATUSES, "In progress");
-    const request = await answerRequest(viewer, field(form, "id"), { status, owner: line(form, "owner", 80), text: text(form, "reply", 3000) }, field(form, "ref"));
+    const request = await answerRequest(viewer, field(form, "id"), { status, owner: line(form, "owner", 80), text: text(form, "reply", 3000), cozee: link(form, "cozee") }, field(form, "ref"));
     return `Saved "${request.title}".`;
   });
 }

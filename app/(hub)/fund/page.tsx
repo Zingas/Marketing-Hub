@@ -11,9 +11,9 @@ import { activeLocations } from "@/lib/locations";
 import { formatCents } from "@/lib/money";
 import { currentMonth } from "@/lib/months";
 import { can } from "@/lib/permissions";
-import { openPlace, withLocation } from "@/lib/place";
+import { openPlace, sameName, withLocation } from "@/lib/place";
 import { getRecords, recordsEnabled } from "@/lib/records";
-import { chooseAction, removeItemAction, saveItemAction } from "./actions";
+import { askCreativeAction, chooseAction, removeItemAction, saveItemAction } from "./actions";
 
 export const metadata: Metadata = { title: "Go-to-market fund" };
 
@@ -32,7 +32,7 @@ export default async function FundPage({ searchParams }: Props) {
     <div className="wrap">
       <div className="page-head">
         <h1>Go-to-market fund</h1>
-        <p>List every sponsorship, magazine and event you&rsquo;ve looked at and what it costs. Check the ones you choose, and the total shows whether you&rsquo;re meeting your franchise agreement&rsquo;s minimum.</p>
+        <p>List every sponsorship, magazine and event you&rsquo;ve looked at and what it costs. Go through it with HQ before you launch and check the ones you choose. You can ask for the ad, sign or print piece each one needs right here. The total shows whether you&rsquo;re meeting your franchise agreement&rsquo;s minimum.</p>
       </div>
       <Notice notice={params.notice} error={params.error} />
       {canSwitch && place && (
@@ -64,6 +64,9 @@ export default async function FundPage({ searchParams }: Props) {
             choose={chooseAction}
             save={saveItemAction}
             remove={removeItemAction}
+            requests={records.requests.filter((r) => r.fund && sameName(r.location, place.name))}
+            requestsHref={href("/requests")}
+            ask={askCreativeAction}
           />
           {canEdit && (
             <details className="edit-panel" key={`add-${place.name}-${plan.options.length}`} open={plan.options.length === 0}>

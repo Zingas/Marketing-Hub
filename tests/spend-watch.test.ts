@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { moneyPlan, optionStatus, spendTotals } from "@/lib/fund";
-import { needAttention, watchLocation } from "@/lib/spend-watch";
+import { asksFor, creativeBrief, creativeStatus } from "@/lib/creative";
+import { launchTallies, localPieces, needAttention, watchLocation } from "@/lib/spend-watch";
 import type { Rec } from "@/lib/tables";
 import type { HubLocation, HubSettings } from "@/lib/types";
 
@@ -75,5 +76,36 @@ describe("the spend tracker", () => {
     expect(watchLocation(data(), { ...place, launchDate: "" }, "2027-02").level).toBe("setup");
     const settings = { users: [], locations: [place, { ...place, name: "Old", status: "Archived" }] } as unknown as HubSettings;
     expect(needAttention(settings, data(), "2027-02")).toBe(1);
+  });
+});
+
+describe("local pieces and the tally", () => {
+  const fund = [
+    option({ id: "late", name: "Late", cost: "300", start: "2027-05-02" }),
+    option({ id: "maybe", name: "Maybe", cost: "50", chosen: "" }),
+    option({ id: "over", name: "Over", cost: "70", start: "2027-02-01" }),
+    option({ id: "long", name: "Long", cost: "100", billing: "Every month", months: "6", start: "2027-04-01", signedOn: "2027-01-02" }),
+  ];
+  it("lists what's chosen and not over, soonest first", () => {
+    expect(localPieces([watchLocation(data(fund), place, "2027-03")], "2027-03").map((p) => p.option.id)).toEqual(["long", "late"]);
+  });
+  it("only counts the launch months", () => {
+    const [t] = launchTallies([watchLocation(data(fund, [month({ month: "2027-03", meta: "40", agencyFees: "9" })]), place, "2027-03")]);
+    expect([t.check.planned.local, t.signed, t.check.actual.total, t.check.actual.local]).toEqual([57_000, 20_000, 4900, 900]);
+  });
+});
+
+describe("creative for an option", () => {
+  it("puts the whole brief in the request", () => {
+    const b = creativeBrief({ name: "Island magazine", contact: "Dana" }, { piece: "Magazine or print ad", size: "Half page", quantity: "", words: "Shade" });
+    expect(b).toEqual({ kind: "Local ad", title: "Magazine or print ad: Island magazine", details: "For Island magazine, on the go-to-market plan.\nSize or specs: Half page\nContact there: Dana\nWhat it should say:\nShade" });
+  });
+  it("says where it stands", () => {
+    const ask = (status: string, fund = "a") => ({ fund, status, neededBy: "" });
+    expect(creativeStatus([])).toBe("None asked for");
+    expect(creativeStatus([ask("Declined")])).toBe("None asked for");
+    expect(creativeStatus([ask("Done"), ask("New")])).toBe("1 of 2 still to make");
+    expect(creativeStatus([ask("Done")])).toBe("Done");
+    expect(asksFor([ask("New"), ask("New", "b")], "b")).toHaveLength(1);
   });
 });
