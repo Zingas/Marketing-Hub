@@ -10,6 +10,8 @@ export interface TeamTask {
   launch: string;
   /** Everyone named on it. Empty when it's only assigned to a team, or to nobody. */
   people: string[];
+  /** Who HQ thinks should take it. Only a suggestion until the task tool has a name on it. */
+  suggested: string[];
   /** The team or role it's assigned to, like "HQ Marketing". */
   team: string;
   workstream: string;
@@ -21,6 +23,8 @@ export interface TeamTask {
   /** Weeks from the grand opening, or null. Negative is before. */
   week: number | null;
   link: string;
+  /** A short remark, like why it needs checking. */
+  note: string;
 }
 
 export interface TaskList {
@@ -34,7 +38,7 @@ export const SOON_DAYS = 30;
 /** After this many days the page says the list is old. */
 export const OLD_DAYS = 7;
 
-export const COLUMNS = ["Task", "Launch", "Person", "Team", "Workstream", "Status", "Due", "Date note", "Week", "Link", "As of"] as const;
+export const COLUMNS = ["Task", "Launch", "Person", "Team", "Workstream", "Status", "Due", "Date note", "Week", "Link", "Suggested", "Note", "As of"] as const;
 const REQUIRED = ["Task", "Person", "Status", "Due"] as const;
 
 /** Finished, dropped, or a marker on the timeline and not something to do. */
@@ -76,6 +80,7 @@ export function parseTasks(csv: string): TaskList {
   if (missing.length) throw new Error(`That file has no ${missing.join(", ")} column. The first row should name the columns.`);
   const at = Object.fromEntries(COLUMNS.map((c) => [c, headers.indexOf(c.toLowerCase())])) as Record<(typeof COLUMNS)[number], number>;
   let asOf = "";
+  const names = (cell: string) => [...new Set(cell.split(/[,;]/).map((p) => p.trim()).filter(Boolean))];
   const tasks: TeamTask[] = [];
   rows.forEach((row, i) => {
     const cell = (c: (typeof COLUMNS)[number]) => (row[at[c]] ?? "").replace(/\s+/g, " ").trim();
@@ -89,7 +94,8 @@ export function parseTasks(csv: string): TaskList {
     tasks.push({
       title,
       launch: cell("Launch"),
-      people: [...new Set(cell("Person").split(/[,;]/).map((p) => p.trim()).filter(Boolean))],
+      people: names(cell("Person")),
+      suggested: names(cell("Suggested")),
       team: cell("Team"),
       workstream: cell("Workstream"),
       status: cell("Status"),
@@ -97,6 +103,7 @@ export function parseTasks(csv: string): TaskList {
       dateNote: cell("Date note"),
       week: /^[+-]?\d+$/.test(week) ? Number(week) : null,
       link: /^https:\/\//i.test(link) ? link : "",
+      note: cell("Note"),
     });
   });
   return { tasks, asOf };
@@ -121,6 +128,7 @@ export function weekLabel(week: number | null): string {
 export interface TaskGroup {
   title: string;
   team: string;
+  suggested: string[];
   tasks: TeamTask[];
 }
 
@@ -131,10 +139,10 @@ export interface TaskGroup {
 export function groupByTask(tasks: TeamTask[]): TaskGroup[] {
   const groups = new Map<string, TaskGroup>();
   for (const t of [...tasks].sort(bySoonest)) {
-    const key = `${t.title}\n${t.team}`.toLowerCase();
+    const key = `${t.title}\n${t.team}\n${t.suggested}`.toLowerCase();
     const group = groups.get(key);
     if (group) group.tasks.push(t);
-    else groups.set(key, { title: t.title, team: t.team, tasks: [t] });
+    else groups.set(key, { title: t.title, team: t.team, suggested: t.suggested, tasks: [t] });
   }
   return [...groups.values()];
 }

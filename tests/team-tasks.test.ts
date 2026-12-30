@@ -10,7 +10,12 @@ describe("reading a task list", () => {
   it("reads quoted cells, several people, weeks and dates", () => {
     const { tasks, asOf } = parseTasks(`\uFEFF${csv('"Order signs, ""big"" ones",Omaha,"Riley Brooks, Alex Rivera",HQ Marketing,Marketing,Not started,1/5/2027,,-6,https://example.com/1,2026-12-30').replace(/\n/g, "\r\n")}\r\n`);
     expect(asOf).toBe("2026-12-30");
-    expect(tasks).toEqual([{ title: 'Order signs, "big" ones', launch: "Omaha", people: ["Riley Brooks", "Alex Rivera"], team: "HQ Marketing", workstream: "Marketing", status: "Not started", due: "2027-01-05", dateNote: "", week: -6, link: "https://example.com/1" }]);
+    expect(tasks).toEqual([{ title: 'Order signs, "big" ones', launch: "Omaha", people: ["Riley Brooks", "Alex Rivera"], team: "HQ Marketing", workstream: "Marketing", status: "Not started", due: "2027-01-05", dateNote: "", week: -6, link: "https://example.com/1", suggested: [], note: "" }]);
+  });
+
+  it("keeps suggested owners apart from the people named on a task", () => {
+    const { tasks } = parseTasks("Task,Person,Status,Due,Suggested,Note\nSigns,,Open,,\"Alex Rivera, Riley Brooks\",Check first");
+    expect(tasks[0]).toMatchObject({ people: [], suggested: ["Alex Rivera", "Riley Brooks"], note: "Check first" });
   });
 
   it("leaves out finished tasks and milestones, and links that aren't web pages", () => {

@@ -9,7 +9,7 @@ import { getRecords } from "@/lib/records";
 import { formatMoment, isClosed, replyBy } from "@/lib/request-kinds";
 import { requirePermission } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
-import { bySoonest, COLUMNS, groupByTask, isLate, isMarketing, isSoon, OLD_DAYS, sameWho, SOON_DAYS, weekLabel, type TeamTask } from "@/lib/team-tasks";
+import { bySoonest, COLUMNS, groupByTask, isLate, isMarketing, isSoon, OLD_DAYS, sameWho, SOON_DAYS, weekLabel, type TaskGroup, type TeamTask } from "@/lib/team-tasks";
 import { readTeamTasks, teamTasksEnabled } from "@/lib/team-tasks-file";
 import { loadTasksAction } from "./actions";
 
@@ -33,6 +33,7 @@ interface Item {
   status: string;
   href: string;
   outside: boolean;
+  note: string;
 }
 
 function When({ task, now }: { task: TeamTask; now: string }) {
@@ -74,9 +75,12 @@ function TaskTable({ tasks, now, caption }: { tasks: TeamTask[]; now: string; ca
               <tr key={i}>
                 <th scope="row">
                   <TaskLink task={t}>{t.title}</TaskLink>
+                  {t.note && <span className="muted small task-note">{t.note}</span>}
                 </th>
                 <td>{t.launch || "Not for one launch"}</td>
-                <td>{t.people.length ? t.people.join(", ") : <span className="warn">Nobody{t.team ? ` (${t.team})` : ""}</span>}</td>
+                <td>{t.people.length ? t.people.join(", ") : <span className="warn">Nobody{t.team ? ` (${t.team})` : ""}</span>}
+                  {!t.people.length && t.suggested.length > 0 && <span className="muted small task-note">Suggested: {t.suggested.join(", ")}</span>}
+                </td>
                 <td>
                   <When task={t} now={now} />
                 </td>
@@ -92,6 +96,59 @@ function TaskTable({ tasks, now, caption }: { tasks: TeamTask[]; now: string; ca
         </p>
       )}
     </>
+  );
+}
+
+/** Tasks nobody has yet, each listed once with its launches under it. */
+function TaskGroups({ groups, now, showWho }: { groups: TaskGroup[]; now: string; showWho?: boolean }) {
+  return (
+    <ul className="record-list">
+      {groups.map((g) => {
+        const first = g.tasks[0];
+        const behind = g.tasks.filter((t) => isLate(t, now)).length;
+        const sameNote = g.tasks.every((t) => t.note === first.note);
+        return (
+          <li key={`${g.title}/${g.team}/${g.suggested}`}>
+            <div className="record">
+              <span className="person">
+                <strong>{g.title}</strong>
+                {showWho && <span className="muted small">{g.team ? `Assigned to ${g.team}, no person` : "No team or person"}</span>}
+                {showWho && g.suggested.length > 0 && <span className="muted small">Suggested: {g.suggested.join(", ")}</span>}
+                {sameNote && first.note && <span className="muted small">{first.note}</span>}
+              </span>
+              <span className="record-meta">
+                {g.tasks.length === 1 ? first.launch || "Not for one launch" : `${g.tasks.length} launches`}
+                <span className={isLate(first, now) ? "warn small task-note" : "muted small task-note"}>
+                  {behind && g.tasks.length > 1 ? `${behind} overdue, first was due ` : behind ? "Was due " : first.due && g.tasks.length > 1 ? "First due " : first.due ? "Due " : ""}
+                  {first.due ? formatPlanDate(first.due, "short") : weekLabel(first.week)}
+                </span>
+              </span>
+            </div>
+            <details className="edit-row">
+              <summary>
+                Open {g.tasks.length === 1 ? "it" : "them"}
+                <span className="visually-hidden">: {g.title}</span>
+              </summary>
+              <ul className="record-list compact">
+                {g.tasks.map((t, i) => (
+                  <li key={i}>
+                    <div className="record">
+                      <span className="person">
+                        <TaskLink task={t}>{t.launch || t.title}</TaskLink>
+                        {!sameNote && t.note && <span className="muted small">{t.note}</span>}
+                      </span>
+                      <span className="record-meta">
+                        <span className="pill">{t.status}</span> <When task={t} now={now} />
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -131,28 +188,28 @@ export default async function TeamTasksPage({ searchParams }: Props) {
   // The team is everyone at HQ who can answer requests, plus anyone else named on a task.
   const team = settings.users.filter((u) => can(u, "review")).map((u) => ({ name: u.name || u.email, email: u.email }));
   if (!team.some((p) => sameWho(p.email, viewer.email))) team.push({ name: viewer.name, email: viewer.email });
-  for (const name of tasks.flatMap((t) => t.people)) if (!team.some((p) => sameWho(p.name, name) || sameWho(p.email, name))) team.push({ name, email: "" });
+  for (const name of tasks.flatMap((t) => (t.people.length ? t.people : t.suggested))) if (!team.some((p) => sameWho(p.name, name) || sameWho(p.email, name))) team.push({ name, email: "" });
 
   const placeName = (name: string) => findLocation(settings, name)?.displayName ?? (name || "Location not known");
   const has = (who: string, p: { name: string; email: string }) => Boolean(who) && (sameWho(who, p.name) || sameWho(who, p.email));
   const people = team
     .map((p) => {
-      const items: Item[] = tasks
-        .filter((t) => t.people.some((n) => has(n, p)))
-        .map((t, i) => ({ key: `t${i}`, title: t.title, where: t.launch, due: t.due, dueText: t.due ? formatPlanDate(t.due, "short") : weekLabel(t.week), late: isLate(t, now), status: t.status, href: t.link, outside: true }));
+      const toItem = (t: TeamTask, i: number): Item => ({ key: `t${i}`, title: t.title, where: t.launch, due: t.due, dueText: t.due ? formatPlanDate(t.due, "short") : weekLabel(t.week), late: isLate(t, now), status: t.status, href: t.link, outside: true, note: t.note });
+      const items = tasks.filter((t) => t.people.some((n) => has(n, p))).map(toItem);
+      const suggested = groupByTask(tasks.filter((t) => !t.people.length && t.suggested.some((n) => has(n, p))));
       // Work kept in the hub isn't part of a launch, so it's left out while one launch is picked.
       if (!launch) {
         for (const r of records.requests.filter((x) => !isClosed(x.status) && has(x.owner, p))) {
           const due = [replyBy(r), r.neededBy].filter(Boolean).sort()[0] ?? "";
-          items.push({ key: r.id, title: r.title, where: `Question or request, ${placeName(r.location)}`, due, dueText: due ? formatPlanDate(due, "short") : "No date", late: Boolean(due) && due < now, status: r.status === "Waiting on you" ? "Waiting on them" : r.status, href: `/requests#${r.id}`, outside: false });
+          items.push({ key: r.id, title: r.title, where: `Question or request, ${placeName(r.location)}`, due, dueText: due ? formatPlanDate(due, "short") : "No date", late: Boolean(due) && due < now, status: r.status === "Waiting on you" ? "Waiting on them" : r.status, href: `/requests#${r.id}`, outside: false, note: "" });
         }
         for (const v of records.videos.filter((x) => (x.stage === "Approved" || x.stage === "Editing") && has(x.owner, p)))
-          items.push({ key: v.id, title: v.title, where: `Video, ${placeName(v.location)}`, due: v.due, dueText: v.due ? formatPlanDate(v.due, "short") : "No date", late: Boolean(v.due) && v.due < now, status: v.stage, href: "/editing", outside: false });
+          items.push({ key: v.id, title: v.title, where: `Video, ${placeName(v.location)}`, due: v.due, dueText: v.due ? formatPlanDate(v.due, "short") : "No date", late: Boolean(v.due) && v.due < now, status: v.stage, href: "/editing", outside: false, note: "" });
       }
-      return { ...p, items: items.sort((a, b) => (a.due || "9").localeCompare(b.due || "9")) };
+      return { ...p, suggested, items: items.sort((a, b) => (a.due || "9").localeCompare(b.due || "9")) };
     })
-    .sort((a, b) => b.items.length - a.items.length || a.name.localeCompare(b.name));
-  const idle = people.filter((p) => !p.items.length);
+    .sort((a, b) => b.items.length + b.suggested.length - a.items.length - a.suggested.length || a.name.localeCompare(b.name));
+  const idle = people.filter((p) => !p.items.length && !p.suggested.length);
 
   const tabs: [Show, string, number | null][] = [
     ["people", "By person", null],
@@ -237,7 +294,7 @@ export default async function TeamTasksPage({ searchParams }: Props) {
       {show === "people" && (
         <>
           {people
-            .filter((p) => p.items.length)
+            .filter((p) => p.items.length || p.suggested.length)
             .map((p) => (
               <section key={p.name} className="team-person" aria-label={p.name}>
                 <h2>
@@ -260,6 +317,7 @@ export default async function TeamTasksPage({ searchParams }: Props) {
                             <span>{i.title}</span>
                           )}
                           {i.where && <span className="muted small">{i.where}</span>}
+                          {i.note && <span className="muted small">{i.note}</span>}
                         </span>
                         <span className="record-meta">
                           <span className="pill">{i.status}</span> <span className={i.late ? "warn small" : "muted small"}>{i.late ? `Was due ${i.dueText}` : i.dueText}</span>
@@ -268,6 +326,12 @@ export default async function TeamTasksPage({ searchParams }: Props) {
                     </li>
                   ))}
                 </ul>
+                {p.suggested.length > 0 && (
+                  <>
+                    <h3>Suggested, not assigned yet</h3>
+                    <TaskGroups groups={p.suggested} now={now} />
+                  </>
+                )}
               </section>
             ))}
           {idle.length > 0 && (
@@ -289,49 +353,7 @@ export default async function TeamTasksPage({ searchParams }: Props) {
         ) : (
           <>
             <p className="muted small">The same task repeats on each launch, so each one is listed once with its launches under it. The soonest is first.</p>
-            <ul className="record-list">
-              {groupByTask(nobody).map((g) => {
-                const first = g.tasks[0];
-                const behind = g.tasks.filter((t) => isLate(t, now)).length;
-                return (
-                  <li key={`${g.title}/${g.team}`}>
-                    <div className="record">
-                      <span className="person">
-                        <strong>{g.title}</strong>
-                        <span className="muted small">{g.team ? `Assigned to ${g.team}, no person` : "No team or person"}</span>
-                      </span>
-                      <span className="record-meta">
-                        {g.tasks.length === 1 ? first.launch || "Not for one launch" : `${g.tasks.length} launches`}
-                        <span className={isLate(first, now) ? "warn small task-note" : "muted small task-note"}>
-                          {behind && g.tasks.length > 1 ? `${behind} overdue, first was due ` : behind ? "Was due " : first.due && g.tasks.length > 1 ? "First due " : first.due ? "Due " : ""}
-                          {first.due ? formatPlanDate(first.due, "short") : weekLabel(first.week)}
-                        </span>
-                      </span>
-                    </div>
-                    <details className="edit-row">
-                      <summary>
-                        Open {g.tasks.length === 1 ? "it" : "them"}
-                        <span className="visually-hidden">: {g.title}</span>
-                      </summary>
-                      <ul className="record-list compact">
-                        {g.tasks.map((t, i) => (
-                          <li key={i}>
-                            <div className="record">
-                              <span className="person">
-                                <TaskLink task={t}>{t.launch || t.title}</TaskLink>
-                              </span>
-                              <span className="record-meta">
-                                <span className="pill">{t.status}</span> <When task={t} now={now} />
-                              </span>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  </li>
-                );
-              })}
-            </ul>
+            <TaskGroups groups={groupByTask(nobody)} now={now} showWho />
           </>
         ))}
 
