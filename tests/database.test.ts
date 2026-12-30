@@ -76,7 +76,7 @@ describe("tables", () => {
     const all = tables.ALL_TABS.map(tables.dbTable);
     expect(new Set([...all.map((t) => t.title), "state"]).size).toBe(all.length + 1);
     for (const t of all) expect(new Set([...t.columns, "row_id", "version", "created_at", "updated_at"]).size).toBe(t.columns.length + 4);
-    expect(all.find((t) => t.title === "spend")?.columns).toEqual(["id", "location", "month", "paid_planned", "paid_actual", "local_actual", "revenue", "note"]);
+    expect(all.find((t) => t.title === "spend")?.columns).toEqual(["id", "location", "month", "paid_planned", "paid_actual", "local_actual", "revenue", "note", "meta", "google", "simplifi", "agency_fees", "local_other"]);
   });
 
   it("adds a column the code has gained, and keeps the rows", async () => {

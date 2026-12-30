@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
+import { asksFor, PIECE_NAMES } from "@/lib/creative";
 import { formatPlanDate } from "@/lib/dates";
-import { BILLING, checkPlan, chosenTotals, FUND_KINDS, monthMinimum, readItem, type PeriodCheck, type Rule, type StepDown } from "@/lib/fund";
+import { BILLING, checkPlan, chosenTotals, FUND_KINDS, monthMinimum, optionStatus, readItem, type PeriodCheck, type Rule, type StepDown } from "@/lib/fund";
 import { formatCents } from "@/lib/money";
 import { monthLabel } from "@/lib/months";
 import type { Rec } from "@/lib/tables";
@@ -29,11 +30,15 @@ interface Props {
   choose: (form: FormData) => Result;
   save: (form: FormData) => Result;
   remove: (form: FormData) => Promise<void>;
+  /** Creative asked for on these options. */
+  requests: Rec<"requests">[];
+  requestsHref: string;
+  ask: (form: FormData) => Result;
 }
 
 /** The list of options with a checkbox each. The totals move as soon as a box is checked. */
 export function FundPlanner(props: Props) {
-  const { location, options, spend, rules, step, launch, territories, thisMonth, through, canEdit, hq, spendHref, choose, save, remove } = props;
+  const { location, options, spend, rules, step, launch, territories, thisMonth, through, canEdit, hq, spendHref, choose, save, remove, requests, requestsHref, ask } = props;
   const [shown, flip] = useOptimistic(options, (list, change: { id: string; chosen: string }) => list.map((o) => (o.id === change.id ? { ...o, chosen: change.chosen } : o)));
   const [, start] = useTransition();
   const [problem, setProblem] = useState("");
@@ -41,6 +46,7 @@ export function FundPlanner(props: Props) {
   const items = shown.map((r) => readItem(r, launch));
   const checks = checkPlan({ launch, territories, rules, step, items, spend, thisMonth, through });
   const totals = chosenTotals(items, checks);
+  const signed = items.filter((i) => i.signed);
 
   const toggle = (id: string, chosen: boolean) => {
     const form = new FormData();
@@ -63,6 +69,11 @@ export function FundPlanner(props: Props) {
           <span>
             {totals.count} of {items.length} {items.length === 1 ? "option" : "options"} chosen
           </span>
+          {signed.length > 0 && (
+            <span>
+              {formatCents(signed.reduce((n, i) => n + i.total, 0))} of it has a signed agreement.
+            </span>
+          )}
           {totals.notCounted > 0 && <span>{formatCents(totals.notCounted)} of it doesn&rsquo;t count toward the minimum.</span>}
           {totals.outside > 0 && <span>{formatCents(totals.outside)} of it falls outside the months below.</span>}
         </div>
@@ -89,9 +100,9 @@ export function FundPlanner(props: Props) {
             <li key={o.id} className={o.chosen === "yes" ? "chosen" : undefined}>
               <div className="fund-row">
                 <label>
-                  <input type="checkbox" checked={o.chosen === "yes"} disabled={!canEdit} onChange={(e) => toggle(o.id, e.target.checked)} />
+                  <input type="checkbox" checked={o.chosen === "yes"} disabled={!canEdit || Boolean(o.signedOn && o.chosen === "yes")} onChange={(e) => toggle(o.id, e.target.checked)} />
                   <span>
-                    <strong>{o.name}</strong>
+                    <strong>{o.name}</strong> <span className={`pill${o.chosen !== "yes" ? "" : o.signedOn ? " open" : " pre-launch"}`}>{optionStatus(o)}</span>
                     <span className="muted small">
                       {o.kind}
                       {o.start ? `, from ${formatPlanDate(o.start)}` : launch ? ", no date yet, so counted from launch" : ""}
@@ -107,9 +118,19 @@ export function FundPlanner(props: Props) {
                   )}
                 </span>
               </div>
-              {(o.note || o.contact || o.hqNote || o.counts === "no") && (
+              {(o.signedOn || o.agreement || o.note || o.contact || o.hqNote || o.counts === "no") && (
                 <div className="fund-notes">
                   {o.counts === "no" && <p className="pill">Doesn&rsquo;t count toward the minimum</p>}
+                  {(o.signedOn || o.agreement) && (
+                    <p className="small">
+                      {o.signedOn && `Signed ${formatPlanDate(o.signedOn)}. `}
+                      {o.agreement && (
+                        <a href={o.agreement} target="_blank" rel="noreferrer">
+                          Open the agreement
+                        </a>
+                      )}
+                    </p>
+                  )}
                   {o.note && <p>{o.note}</p>}
                   {o.contact && <p className="muted small">Contact: {o.contact}</p>}
                   {o.hqNote && (
@@ -118,6 +139,34 @@ export function FundPlanner(props: Props) {
                     </p>
                   )}
                 </div>
+              )}
+              {asksFor(requests, o.id).length > 0 && (
+                <ul className="fund-asks">
+                  {asksFor(requests, o.id).map((r) => (
+                    <li key={r.id}>
+                      <Link href={`${requestsHref}#${r.id}`}>{r.title}</Link>{" "}
+                      <span className="muted small">
+                        {r.status}
+                        {r.neededBy ? `, needed by ${formatPlanDate(r.neededBy)}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {canEdit && (
+                <details className="edit-row" key={`ask-${asksFor(requests, o.id).length}`}>
+                  <summary>
+                    Ask for creative<span className="visually-hidden"> for {o.name}</span>
+                  </summary>
+                  <SaveForm action={ask}>
+                    <input type="hidden" name="id" value={o.id} />
+                    <input type="hidden" name="location" value={location} />
+                    <CreativeFields id={`ask-${o.id}`} />
+                    <button type="submit" className="button">
+                      Send it to the marketing team
+                    </button>
+                  </SaveForm>
+                </details>
               )}
               {canEdit && (
                 <details className="edit-row">
@@ -181,6 +230,46 @@ function Period({ check, spendHref }: { check: PeriodCheck; spendHref: string })
   );
 }
 
+/** What the marketing team needs to know to make a piece. */
+function CreativeFields({ id }: { id: string }) {
+  return (
+    <>
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor={`${id}-piece`}>What you need</label>
+          <select id={`${id}-piece`} name="piece">
+            {PIECE_NAMES.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-by`}>Needed by</label>
+          <input id={`${id}-by`} name="neededBy" type="date" required />
+        </div>
+      </div>
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor={`${id}-size`}>Size or specs (optional)</label>
+          <input id={`${id}-size`} name="size" maxLength={300} placeholder="Half page, 7.5 by 4.9 inches, PDF" autoComplete="off" />
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-quantity`}>How many to print (optional)</label>
+          <input id={`${id}-quantity`} name="quantity" maxLength={60} autoComplete="off" />
+        </div>
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-words`}>What it should say or show (optional)</label>
+        <textarea id={`${id}-words`} name="words" rows={3} maxLength={2000} />
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-link`}>Link to their spec sheet (optional)</label>
+        <input id={`${id}-link`} name="link" maxLength={500} placeholder="https://" autoComplete="off" />
+      </div>
+    </>
+  );
+}
+
 /** The boxes for one option, shared by the add and edit forms. */
 export function ItemFields({ id, item, hq }: { id: string; item?: Rec<"fund">; hq: boolean }) {
   const [billing, setBilling] = useState(item?.billing || BILLING[0]);
@@ -222,6 +311,16 @@ export function ItemFields({ id, item, hq }: { id: string; item?: Rec<"fund">; h
         <div className="field">
           <label htmlFor={`${id}-start`}>When it starts (optional)</label>
           <input id={`${id}-start`} name="start" type="date" defaultValue={item?.start ?? ""} />
+        </div>
+      </div>
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor={`${id}-signed`}>Agreement signed on (optional)</label>
+          <input id={`${id}-signed`} name="signedOn" type="date" defaultValue={item?.signedOn ?? ""} />
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-agreement`}>Link to the agreement (optional)</label>
+          <input id={`${id}-agreement`} name="agreement" maxLength={500} defaultValue={item?.agreement ?? ""} placeholder="A Drive link" autoComplete="off" />
         </div>
       </div>
       <div className="field">

@@ -59,6 +59,9 @@ export const TABLES = {
     waitingSince: "Waiting since",
     /** Changes with every message, so an answer written before the newest one is refused. */
     lastMessage: "Last message at",
+    /** The go-to-market option it's for, when it was asked for there. */
+    fund: "Fund option",
+    cozee: "Cozee task",
   }),
   /** The conversation on a request, oldest first. `side` is "HQ" or "Location". */
   requestNotes: table("Request messages", { id: "ID", request: "Request", at: "At", by: "By", side: "Side", text: "Message" }),
@@ -92,6 +95,8 @@ export const TABLES = {
     counts: "Counts toward the minimum",
     hqNote: "HQ note",
     addedBy: "Added by",
+    signedOn: "Agreement signed on",
+    agreement: "Agreement link",
   }),
   spend: table("Spend", {
     id: "ID",
@@ -102,6 +107,11 @@ export const TABLES = {
     localActual: "Local marketing actual",
     revenue: "Net revenue",
     note: "Note",
+    meta: "Meta spend",
+    google: "Google spend",
+    simplifi: "Simpli.fi spend",
+    agencyFees: "Agency fees",
+    localOther: "Other local spend",
   }),
   rules: table("Franchise minimums", {
     id: "ID",

@@ -17,7 +17,7 @@ Files live in **Google Drive**. The hub reads a single Drive folder and shows it
 | **Calendar** | Filming, campaigns, home shows and print deadlines in one place |
 | **Referral partners** | The territory's builders, designers and landscapers, with call notes and next steps |
 | **Go-to-market fund** | Every sponsorship and local option the location has looked at, with costs. Tick the ones you choose and the page adds them up against the franchise minimum |
-| **Spend against plan** | Planned and actual spend by month, checked against the minimum |
+| **Spend against plan** | Planned and actual spend by month, split into Meta, Google, Simpli.fi, agency fees and other local, checked against the minimum |
 | **Scorecard** | Leads, appointments, cost per appointment and sales by week, next to the goal |
 | **Monthly report** | One page to read or print: spend, leads, videos posted, what's next |
 | **Shared marketing fund** | The fund's balance, what it paid for and each location's share |
@@ -42,6 +42,7 @@ Files live in **Google Drive**. The hub reads a single Drive folder and shows it
 | **Locations** | Each location's status, launch date, territories, town, people, plan, documents and scripts |
 | **People** | Everyone who can sign in and their role, plus requests for access |
 | **Library names and tags** | Rename files, tag product and setting, and set an end date. Check AI's suggestions |
+| **Spend tracker** | Every location on one page: what it has committed to and signed, whether it meets its minimum, the local pieces coming up and where their creative stands, the go-to-market tally, and each month's spend. The number beside it in the menu is how many locations need attention |
 | **Franchise minimums** | What the franchise agreement says each location has to spend |
 | **Links** | The stores, vendors and forms on Order & shop |
 | **Database** | Where the hub's records are kept, how many there are, and the button that moves them out of Google Sheets |
@@ -145,8 +146,9 @@ All of this is under **HQ** in the sidebar. HQ sees a change right away. Locatio
 - HQ enters the minimums once, for a single territory, on **Franchise minimums**. Each one covers a stretch of months counted from launch: the launch month is 1 and the month before is 0. A location that launches after the 15th counts from the next month, so a location that opens March 20 is checked March through June. A minimum can be for the whole stretch or for each month, and can be split into paid media and local marketing.
 - The page also holds what a second territory, and each one after that, adds to the minimum. The hub works out each location's own number from its launch date and territories, so both need to be set on the location's page.
 - If a minimum is also a percent of net revenue, the larger of the two counts. The location or HQ types each month's net revenue on **Spend against plan**, and only months with a figure use the percent. The percent isn't reduced for extra territories.
-- On **Go-to-market fund**, a location lists each option with its cost, one time or every month. Only ticked options count. HQ can mark an option as not counting toward the minimum, with a note that says why.
-- **Spend against plan** adds paid media and what was really spent, by month.
+- On **Go-to-market fund**, a location lists each option with its cost, one time or every month. Only ticked options count. HQ can mark an option as not counting toward the minimum, with a note that says why. An option is something they're looking at, committed to (ticked) or signed (it has the day its agreement was signed, and a link if there is one). **Ask for creative** on an option sends the marketing team a request for the ad, sign or print piece it needs. The request shows on **Questions and requests** and on the option, and HQ can add the link to its Cozee task there.
+- **Spend against plan** adds paid media and what was really spent, by month. Meta, Google and Simpli.fi add up to paid media. Agency fees and other local add up to local marketing. People type these in; nothing is pulled from the ad accounts yet.
+- **Spend tracker** flags a location when its launch window is short and has begun or begins next month, when one of the last three finished months was under its monthly minimum or hasn't been entered, or when this month is heading under. Within 10% of the minimum shows as close. The rules are in `lib/spend-watch.ts`.
 - The numbers on these pages are HQ's working figures. The signed franchise agreement decides what a location owes. This repo has only made-up sample figures, so keep the real ones out of it.
 
 ### Where it's stored
@@ -365,6 +367,7 @@ lib/records-home.ts   says which of the two is in use
 lib/db.ts             the database connection, and making its tables; db-store.ts reads and saves rows
 lib/move.ts           the one-time move from the sheets to the database
 lib/fund.ts           the go-to-market fund and franchise minimum math
+lib/spend-watch.ts    which locations need attention on their minimums
 lib/uploads.ts        upload folders, resumable uploads to Drive, reviews
 lib/videos.ts         the editing board and finished videos
 lib/outbox.ts         emails waiting to be sent; mailer.ts sends them

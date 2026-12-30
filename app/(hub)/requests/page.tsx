@@ -174,6 +174,11 @@ export default async function RequestsPage({ searchParams }: Props) {
                             {r.link.includes("cozee") ? "Open it in Cozee" : "Open the example"}
                           </a>
                         )}
+                        {review && r.cozee && (
+                          <a href={r.cozee} target="_blank" rel="noreferrer">
+                            Open the Cozee task
+                          </a>
+                        )}
                         {r.reply && (
                           <span className="record-text">
                             <strong>From HQ:</strong> {r.reply}
@@ -219,6 +224,10 @@ export default async function RequestsPage({ searchParams }: Props) {
                           <div className="field">
                             <label htmlFor={`${r.id}-reply`}>Write to the location (optional)</label>
                             <textarea id={`${r.id}-reply`} name="reply" rows={4} maxLength={3000} />
+                          </div>
+                          <div className="field">
+                            <label htmlFor={`${r.id}-cozee`}>Cozee task link (optional)</label>
+                            <input id={`${r.id}-cozee`} name="cozee" maxLength={500} defaultValue={r.cozee} autoComplete="off" />
                           </div>
                           <button type="submit" className="button">
                             Save

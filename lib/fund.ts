@@ -102,6 +102,8 @@ export interface FundItem {
   byMonth: Record<string, number>;
   /** No date typed in, so it's counted from launch. */
   undated: boolean;
+  /** Chosen, with the day its agreement was signed. */
+  signed: boolean;
 }
 
 /** Spreads an item over the months it's paid in. Items with no date are counted from the launch month. */
@@ -114,7 +116,34 @@ export function readItem(r: Rec<"fund">, launch: string): FundItem {
     let month = start;
     for (let i = 0; i < months; i++, month = nextMonth(month)) byMonth[month] = cost;
   }
-  return { id: r.id, name: r.name, chosen: r.chosen === "yes", counts: r.counts !== "no", total: cost * months, byMonth, undated: !r.start };
+  return { id: r.id, name: r.name, chosen: r.chosen === "yes", counts: r.counts !== "no", total: cost * months, byMonth, undated: !r.start, signed: r.chosen === "yes" && Boolean(r.signedOn) };
+}
+
+/** Where an option stands, in the words the pages use. */
+export const optionStatus = (r: Pick<Rec<"fund">, "chosen" | "signedOn">) => (r.chosen !== "yes" ? "Looking at it" : r.signedOn ? "Agreement signed" : "Committed");
+
+/** What a month's spending is split into. The first three are paid media and the rest is local marketing. */
+export const PAID_PARTS = ["meta", "google", "simplifi"] as const;
+export const LOCAL_PARTS = ["agencyFees", "localOther"] as const;
+export const SPEND_PARTS = [...PAID_PARTS, ...LOCAL_PARTS] as const;
+export type SpendPart = (typeof SPEND_PARTS)[number];
+export const PART_LABELS: Record<SpendPart, string> = { meta: "Meta", google: "Google", simplifi: "Simpli.fi", agencyFees: "Agency fees", localOther: "Other local" };
+
+type SpendCells = Partial<Pick<Rec<"spend">, SpendPart | "paidActual" | "localActual">>;
+
+/** One side's total as it's stored: the parts added up, or the single amount entered before the hub split them. "" means not entered. */
+function sideTotal(s: SpendCells | undefined, parts: readonly SpendPart[], single: "paidActual" | "localActual"): string {
+  const given = parts.map((p) => s?.[p]).filter(Boolean);
+  return given.length ? storeCents(given.reduce((n, v) => n + centsOr0(v), 0)) : (s?.[single] ?? "");
+}
+
+/** The two totals to save with a month's parts. An older single amount stays until someone fills in its split. */
+export function spendTotals(parts: Record<SpendPart, string>, old?: SpendCells): { paidActual: string; localActual: string } {
+  const side = (keys: readonly SpendPart[], single: "paidActual" | "localActual") => {
+    const wasSplit = keys.some((k) => old?.[k]);
+    return sideTotal({ ...parts, [single]: wasSplit ? "" : old?.[single] }, keys, single);
+  };
+  return { paidActual: side(PAID_PARTS, "paidActual"), localActual: side(LOCAL_PARTS, "localActual") };
 }
 
 const sumFor = (items: FundItem[], month: string) => items.reduce((n, i) => n + (i.byMonth[month] ?? 0), 0);
@@ -127,6 +156,8 @@ export interface MonthPlan {
   localPlanned: number;
   localActual: number;
   revenue: number;
+  /** What was typed in for each part, in cents. A part nobody filled in is null. */
+  parts: Record<SpendPart, number | null>;
   /** Someone has typed in what was really spent. */
   entered: boolean;
   /** The month is over or under way, so actual spending matters more than the plan. */
@@ -147,15 +178,17 @@ const total = (months: MonthPlan[], key: "paidPlanned" | "paidActual" | "localPl
 /** One month's plan and spending. */
 function readMonth(month: string, number: number, counted: FundItem[], spend: Rec<"spend">[], thisMonth: string): MonthPlan {
   const s = spend.find((x) => x.month === month);
+  const [paid, local] = [sideTotal(s, PAID_PARTS, "paidActual"), sideTotal(s, LOCAL_PARTS, "localActual")];
   return {
     month,
     number,
     paidPlanned: centsOr0(s?.paidPlanned),
-    paidActual: centsOr0(s?.paidActual),
+    paidActual: centsOr0(paid),
     localPlanned: sumFor(counted, month),
-    localActual: centsOr0(s?.localActual),
+    localActual: centsOr0(local),
     revenue: centsOr0(s?.revenue),
-    entered: Boolean(s?.paidActual || s?.localActual),
+    parts: Object.fromEntries(SPEND_PARTS.map((p) => [p, s?.[p] ? centsOr0(s[p]) : null])) as Record<SpendPart, number | null>,
+    entered: Boolean(paid || local),
     started: month <= thisMonth,
   };
 }

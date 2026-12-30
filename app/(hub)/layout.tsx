@@ -11,6 +11,7 @@ import { getRecordsOrEmpty } from "@/lib/records";
 import { needsReply } from "@/lib/request-kinds";
 import { getViewer } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
+import { needAttention } from "@/lib/spend-watch";
 import { switchDemoRole } from "./demo-role";
 
 // Every page depends on who is signed in and on live Drive data.
@@ -70,6 +71,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
             emails: hq ? (records?.outbox.filter((e) => e.status === "Waiting" || e.status === "Failed").length ?? 0) : 0,
             requests: records?.requests.filter(needsReply).length ?? 0,
             access: hq ? (records?.access.filter((a) => a.status === "New").length ?? 0) : 0,
+            spend: hq && records ? needAttention(settings, records, thisMonth) : 0,
             editing: records?.videos.filter((v) => v.stage === "Editing" && v.file).length ?? 0,
           }}
           driveLink={hq && !isDemo && config.rootFolderId ? driveFolderUrl(config.rootFolderId) : null}

@@ -5,9 +5,10 @@ import { MoneySetup } from "@/components/MoneySetup";
 import { NoPlace } from "@/components/NoPlace";
 import { Notice } from "@/components/Notice";
 import { SaveForm } from "@/components/SaveForm";
-import { expected, moneyPlan, monthAt, monthMinimum, shortfalls, type MonthPlan, type PeriodCheck } from "@/lib/fund";
+import { SplitCells } from "@/components/SplitCells";
+import { expected, LOCAL_PARTS, moneyPlan, monthAt, monthMinimum, PAID_PARTS, PART_LABELS, shortfalls, SPEND_PARTS, type MonthPlan, type PeriodCheck, type SpendPart } from "@/lib/fund";
 import { activeLocations } from "@/lib/locations";
-import { formatCents } from "@/lib/money";
+import { centsOr0, formatCents } from "@/lib/money";
 import { currentMonth, isMonth, monthLabel, nextMonth } from "@/lib/months";
 import { can } from "@/lib/permissions";
 import { openPlace } from "@/lib/place";
@@ -21,6 +22,15 @@ type Props = { searchParams: Promise<{ location?: string; month?: string; notice
 const amount = (cents: number) => (cents ? formatCents(cents) : "–");
 const spent = (m: MonthPlan) => m.paidActual + m.localActual;
 const planned = (m: MonthPlan) => m.paidPlanned + m.localPlanned;
+
+function PartField({ part, value }: { part: SpendPart; value?: string }) {
+  return (
+    <div className="field">
+      <label htmlFor={part}>{PART_LABELS[part]}</label>
+      <input id={part} name={part} inputMode="decimal" defaultValue={value ?? ""} autoComplete="off" />
+    </div>
+  );
+}
 
 function Verdict({ value, minimum, past }: { value: number; minimum: number; past: boolean }) {
   if (!minimum) return null;
@@ -59,6 +69,10 @@ export default async function SpendPage({ searchParams }: Props) {
   const choices = [...new Set([...all, ...extra, now, nextMonth(now)])].sort();
   const editing = isMonth(params.month) ? params.month : now;
   const saved = plan?.spend.find((s) => s.month === editing);
+
+  const entered = plan ? [...checks.flatMap((c) => c.months), ...extra.map(plan.loose)].filter((m) => m.entered) : [];
+  const paidLump = saved?.paidActual && !PAID_PARTS.some((p) => saved[p]) ? saved.paidActual : "";
+  const localLump = saved?.localActual && !LOCAL_PARTS.some((p) => saved[p]) ? saved.localActual : "";
 
   const row = (m: MonthPlan, check: PeriodCheck | null) => {
     const past = m.month < now;
@@ -184,6 +198,40 @@ export default async function SpendPage({ searchParams }: Props) {
             Planned local marketing is what&rsquo;s checked in the <Link href={href("/fund")}>go-to-market fund</Link>. Until a month is over, where it stands uses the plan or what&rsquo;s been spent, whichever is more.
           </p>
 
+          {entered.length > 0 && (
+            <section aria-labelledby="split-heading">
+              <h2 className="list-title" id="split-heading">
+                Where it went
+              </h2>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Month</th>
+                      {SPEND_PARTS.map((p) => (
+                        <th key={p} scope="col" className="num">
+                          {PART_LABELS[p]}
+                        </th>
+                      ))}
+                      <th scope="col" className="num">
+                        Total
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {entered.map((m) => (
+                      <tr key={m.month}>
+                        <th scope="row">{monthLabel(m.month)}</th>
+                        <SplitCells month={m} />
+                        <td className="num">{formatCents(spent(m))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
           {canEdit && (
             <section className="ov-card" id="enter" aria-labelledby="enter-heading">
               <h2 id="enter-heading">Enter {monthLabel(editing)}</h2>
@@ -212,19 +260,29 @@ export default async function SpendPage({ searchParams }: Props) {
                     <p className="hint">Ad spend only: Meta, Google and streaming. Agency and service fees belong in the go-to-market fund.</p>
                   </div>
                 )}
+                <h3>Paid media spent</h3>
                 <div className="field-row three">
-                  <div className="field">
-                    <label htmlFor="paidActual">Paid media spent</label>
-                    <input id="paidActual" name="paidActual" inputMode="decimal" defaultValue={saved?.paidActual ?? ""} autoComplete="off" />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="localActual">Local marketing spent</label>
-                    <input id="localActual" name="localActual" inputMode="decimal" defaultValue={saved?.localActual ?? ""} autoComplete="off" />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="revenue">Net revenue (optional)</label>
-                    <input id="revenue" name="revenue" inputMode="decimal" defaultValue={saved?.revenue ?? ""} autoComplete="off" />
-                  </div>
+                  {PAID_PARTS.map((p) => (
+                    <PartField key={p} part={p} value={saved?.[p]} />
+                  ))}
+                </div>
+                <p className="hint">
+                  Ad spend only. Put 0 where nothing was spent.
+                  {paidLump && ` ${formatCents(centsOr0(paidLump))} is already entered as one amount. Filling in the split replaces it.`}
+                </p>
+                <h3>Local marketing spent</h3>
+                <div className="field-row three">
+                  {LOCAL_PARTS.map((p) => (
+                    <PartField key={p} part={p} value={saved?.[p]} />
+                  ))}
+                </div>
+                <p className="hint">
+                  Agency fees are retainers and management fees for ads, local SEO and the like. Other local is sponsorships, magazines, mail and events.
+                  {localLump && ` ${formatCents(centsOr0(localLump))} is already entered as one amount. Filling in the split replaces it.`}
+                </p>
+                <div className="field">
+                  <label htmlFor="revenue">Net revenue (optional)</label>
+                  <input id="revenue" name="revenue" inputMode="decimal" defaultValue={saved?.revenue ?? ""} autoComplete="off" />
                 </div>
                 <div className="field">
                   <label htmlFor="note">Note (optional)</label>
