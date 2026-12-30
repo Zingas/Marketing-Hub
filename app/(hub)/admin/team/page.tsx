@@ -15,7 +15,7 @@ import { loadTasksAction } from "./actions";
 
 export const metadata: Metadata = { title: "Team tasks" };
 
-type Props = { searchParams: Promise<{ show?: string; launch?: string; scope?: string; notice?: string; error?: string }> };
+type Props = { searchParams: Promise<{ show?: string; launch?: string; scope?: string; when?: string; notice?: string; error?: string }> };
 
 const SHOWS = ["people", "nobody", "late", "soon", "all"] as const;
 type Show = (typeof SHOWS)[number];
@@ -170,7 +170,10 @@ export default async function TeamTasksPage({ searchParams }: Props) {
   const inScope = (list?.tasks ?? []).filter((t) => everything || isMarketing(t));
   const launches = [...new Set((list?.tasks ?? []).map((t) => t.launch).filter(Boolean))].sort();
   const launch = launches.find((l) => l === params.launch) ?? "";
-  const tasks = inScope.filter((t) => !launch || t.launch === launch).sort(bySoonest);
+  // In the order the soonest task of each comes up, so "Now" is ahead of "Later".
+  const whens = [...new Set([...(list?.tasks ?? [])].sort(bySoonest).map((t) => t.when).filter(Boolean))];
+  const when = whens.find((w) => w === params.when) ?? "";
+  const tasks = inScope.filter((t) => (!launch || t.launch === launch) && (!when || t.when === when)).sort(bySoonest);
 
   const nobody = tasks.filter((t) => !t.people.length);
   const late = tasks.filter((t) => isLate(t, now));
@@ -179,8 +182,8 @@ export default async function TeamTasksPage({ searchParams }: Props) {
   const asOf = list ? list.asOf || today(new Date(list.loadedAt)) : "";
   const age = asOf ? daysBetween(asOf, now) : 0;
 
-  const href = (change: Partial<Record<"show" | "launch" | "scope", string>>) => {
-    const next = { show: show === "people" ? "" : show, launch, scope: everything ? "all" : "", ...change };
+  const href = (change: Partial<Record<"show" | "launch" | "scope" | "when", string>>) => {
+    const next = { show: show === "people" ? "" : show, launch, scope: everything ? "all" : "", when, ...change };
     const q = new URLSearchParams(Object.entries(next).filter(([, v]) => v)).toString();
     return `/admin/team${q ? `?${q}` : ""}`;
   };
@@ -282,6 +285,17 @@ export default async function TeamTasksPage({ searchParams }: Props) {
               <option value="">Marketing</option>
               <option value="all">The whole opening process</option>
             </select>
+            {whens.length > 0 && (
+              <>
+                <label htmlFor="task-when">When</label>
+                <select id="task-when" name="when" defaultValue={when} key={`w-${when}`}>
+                  <option value="">Any time</option>
+                  {whens.map((w) => (
+                    <option key={w}>{w}</option>
+                  ))}
+                </select>
+              </>
+            )}
             <button type="submit" className="button secondary">
               Show
             </button>
@@ -302,6 +316,7 @@ export default async function TeamTasksPage({ searchParams }: Props) {
                   <span className="count">
                     {p.items.length} open
                     {p.items.some((i) => i.late) ? `, ${p.items.filter((i) => i.late).length} overdue` : ""}
+                    {p.suggested.length ? `, ${p.suggested.reduce((n, g) => n + g.tasks.length, 0)} suggested` : ""}
                   </span>
                 </h2>
                 <ul className="record-list compact">

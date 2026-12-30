@@ -23,6 +23,8 @@ export interface TeamTask {
   /** Weeks from the grand opening, or null. Negative is before. */
   week: number | null;
   link: string;
+  /** When HQ plans to do it, in its own words, like "Now". Only for narrowing the list. */
+  when: string;
   /** A short remark, like why it needs checking. */
   note: string;
 }
@@ -38,7 +40,7 @@ export const SOON_DAYS = 30;
 /** After this many days the page says the list is old. */
 export const OLD_DAYS = 7;
 
-export const COLUMNS = ["Task", "Launch", "Person", "Team", "Workstream", "Status", "Due", "Date note", "Week", "Link", "Suggested", "Note", "As of"] as const;
+export const COLUMNS = ["Task", "Launch", "Person", "Team", "Workstream", "Status", "Due", "Date note", "Week", "Link", "Suggested", "When", "Note", "As of"] as const;
 const REQUIRED = ["Task", "Person", "Status", "Due"] as const;
 
 /** Finished, dropped, or a marker on the timeline and not something to do. */
@@ -103,6 +105,7 @@ export function parseTasks(csv: string): TaskList {
       dateNote: cell("Date note"),
       week: /^[+-]?\d+$/.test(week) ? Number(week) : null,
       link: /^https:\/\//i.test(link) ? link : "",
+      when: cell("When"),
       note: cell("Note"),
     });
   });
