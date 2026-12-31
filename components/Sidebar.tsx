@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 
 export interface SidebarProps {
   /** The signed-in person's location, if they have one. */
   location: { name: string; displayName: string } | null;
+  /** Every location, for people who can look at any of them. */
+  locations: { name: string; displayName: string }[];
   /** Months with scripts for that location. */
   videoMonths: { month: string; label: string; isNew: boolean; current: boolean }[];
   libraryFolders: { id: string; name: string }[];
@@ -23,6 +25,16 @@ const BRAND_LINKS = [
   { hash: "type-heading", label: "Typography" },
   { hash: "voice-heading", label: "How we sound" },
 ];
+
+/** The pages that take ?location=, so HQ stays on the location they're looking at. */
+const KEEPS_LOCATION = new Set(["/videos", "/jobs", "/requests", "/calendar", "/partners", "/fund", "/spend", "/scorecard", "/report", "/ask", "/library", "/brand"]);
+
+/** The location in the address: ?location=, "View their page" (/?as=), or its page under HQ. */
+function locationInUrl(pathname: string, params: URLSearchParams): string {
+  if (pathname === "/") return params.get("as") ?? "";
+  const own = pathname.match(/^\/admin\/locations\/([^/]+)$/)?.[1];
+  return own ? decodeURIComponent(own) : (params.get("location") ?? "");
+}
 
 function Chevron() {
   return (
@@ -69,8 +81,19 @@ function Group({
   );
 }
 
-export function Sidebar({ location, videoMonths, libraryFolders, allowed, waiting, driveLink }: SidebarProps) {
+export function Sidebar({ location: own, locations, videoMonths, libraryFolders, allowed, waiting, driveLink }: SidebarProps) {
   const pathname = usePathname();
+  const looking = locationInUrl(pathname, useSearchParams()).toLowerCase();
+  const picked = (looking && locations.find((l) => l.name.toLowerCase() === looking)) || null;
+  // Someone at HQ looking at a location other than their own.
+  const viewing = picked && picked.name !== own?.name ? picked : null;
+  const location = viewing ? null : own;
+  const at = (href: string) => {
+    if (!picked) return href;
+    const [path, hash] = href.split("#");
+    if (path === "/") return viewing ? `/?as=${encodeURIComponent(picked.name)}` : path;
+    return KEEPS_LOCATION.has(path) ? `${path}?location=${encodeURIComponent(picked.name)}${hash ? `#${hash}` : ""}` : href;
+  };
   const [menuOpen, setMenuOpen] = useState(false);
   const [hash, setHash] = useState("");
 
@@ -85,7 +108,7 @@ export function Sidebar({ location, videoMonths, libraryFolders, allowed, waitin
 
   const on = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
   const link = (href: string, label: string, active: boolean, extra?: React.ReactNode) => (
-    <Link href={href} aria-current={active ? "page" : undefined}>
+    <Link href={at(href)} aria-current={active ? "page" : undefined}>
       {label}
       {extra}
     </Link>
@@ -117,9 +140,9 @@ export function Sidebar({ location, videoMonths, libraryFolders, allowed, waitin
       <div className="sidebar-body">
         {allowed.hub && (
           <div className="side-section">
-            <p className="side-label">{location ? <>Zinga&rsquo;s of {location.displayName}</> : "Locations"}</p>
+            <p className="side-label">{viewing ? `Viewing ${viewing.displayName}` : location ? <>Zinga&rsquo;s of {location.displayName}</> : "Locations"}</p>
             <ul className="side-list">
-              {item("/", location ? "Overview" : "Home", { exact: true })}
+              {item("/", location || viewing ? "Overview" : "Home", { exact: true })}
               {location ? (
                 <Group href="/videos" label="Videos" active={pathname === "/videos"} defaultOpen={on("/videos")}>
                   {videoMonths.length === 0 ? (
@@ -165,7 +188,7 @@ export function Sidebar({ location, videoMonths, libraryFolders, allowed, waitin
             <p className="side-label">Marketing toolkit</p>
             <ul className="side-list">
               {item("/ask", "Ask the hub")}
-              <Group href="/library" label="Library" active={pathname === "/library"} defaultOpen={on("/library")}>
+              <Group href={at("/library")} label="Library" active={pathname === "/library"} defaultOpen={on("/library")}>
                 {libraryFolders.length === 0 ? (
                   <li className="side-empty">No folders yet</li>
                 ) : (
@@ -174,7 +197,7 @@ export function Sidebar({ location, videoMonths, libraryFolders, allowed, waitin
               </Group>
               {item("/saved", "Saved files")}
               {item("/search", "Search")}
-              <Group href="/brand" label="Brand" active={pathname === "/brand" && !hash} defaultOpen={on("/brand")}>
+              <Group href={at("/brand")} label="Brand" active={pathname === "/brand" && !hash} defaultOpen={on("/brand")}>
                 {BRAND_LINKS.map((b) => (
                   <li key={b.hash}>{link(`/brand#${b.hash}`, b.label, pathname === "/brand" && hash === b.hash)}</li>
                 ))}

@@ -108,8 +108,8 @@ export async function docAction(form: FormData) {
   const op = field(form, "op");
   await attempt(locationHref(location.name), async () => {
     if (op === "remove-shelf") {
-      if (!(await trashDoc(location.name, fileId, "shelf"))) throw new SheetWriteError("That file isn't on this location's shelf anymore.");
-      return "Took the file off the shelf. It's in the trash in Google Drive.";
+      if (!(await trashDoc(location.name, fileId, "shelf"))) throw new SheetWriteError("That file isn't one of this location's files anymore.");
+      return "Removed the file from this location. It's in the trash in Google Drive.";
     }
     const ok =
       op === "remove"

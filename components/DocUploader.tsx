@@ -67,7 +67,7 @@ export function DocUploader({ location, shelf = false }: { location: string; she
         }}
       />
       <label htmlFor={inputId} className="button secondary">
-        {shelf ? "Add files to the shelf" : "Upload documents"}
+        {shelf ? "Add logo, sign, wrap or card files" : "Upload documents"}
       </label>
       <p aria-live="polite">
         {status ? (

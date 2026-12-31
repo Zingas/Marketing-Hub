@@ -25,7 +25,11 @@ const tree: Tree = {
         "Zingas Logo Vertical Lockup.eps",
         "Zingas Logo Vertical Lockup.ai",
       ],
-      folders: [{ name: "Fonts" }],
+      folders: [
+        { name: "Fonts" },
+        // One location's logos left in the shared folder. The Brand page has to pass these over.
+        { name: "Zingas of Omaha Logo Files", files: ["Black", "Gold", "White"].flatMap((c) => ["Horizontal", "Vertical"].flatMap((s) => [`Zingas of Omaha Logo ${s} - ${c}.png`, `Zingas of Omaha Logo ${s} - ${c}.svg`])) },
+      ],
     },
     {
       name: "Photos",

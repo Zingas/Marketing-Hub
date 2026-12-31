@@ -4,7 +4,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { config, driveFolderUrl, isDemo } from "@/lib/config";
 import { categories } from "@/lib/drive";
 import { getLibrary } from "@/lib/library";
-import { findLocation, monthsFor } from "@/lib/locations";
+import { activeLocations, findLocation, monthsFor } from "@/lib/locations";
 import { currentMonth, monthLabel } from "@/lib/months";
 import { can, ROLE_LABELS, ROLES } from "@/lib/permissions";
 import { getRecordsOrEmpty } from "@/lib/records";
@@ -64,6 +64,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
       <div className="hub-shell">
         <Sidebar
           location={hub && home ? { name: home.name, displayName: home.displayName || home.name } : null}
+          locations={can(viewer, "allLocations") ? activeLocations(settings).map((l) => ({ name: l.name, displayName: l.displayName || l.name })) : []}
           videoMonths={videoMonths}
           libraryFolders={libraryFolders}
           allowed={{ hub, hq, review, editing: can(viewer, "editing"), money: can(viewer, "money"), allLocations: can(viewer, "allLocations") }}

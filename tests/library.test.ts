@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { searchIndex } from "@/lib/drive";
-import { hasEnded, libraryView, lockedWraps } from "@/lib/library-view";
+import { hasEnded, libraryView, lockedWraps, sharedLogoFolder } from "@/lib/library-view";
 import type { Records } from "@/lib/tables";
 import type { Asset, HubIndex } from "@/lib/types";
 import { uniqueNames, zip } from "@/lib/zip";
@@ -42,6 +42,34 @@ describe("the library as people see it", () => {
     expect(lockedWraps(index, details([]))).toEqual(new Set());
     const locked = lockedWraps(index, details([], [{ file: "w1", status: "Current" }, { file: "a", status: "Replaced" }]));
     expect(locked).toEqual(new Set(["w2", "a"]));
+  });
+});
+
+describe("the Brand page's logo files", () => {
+  const png = (id: string, folderId: string) => asset(id, `${id}.png`, folderId);
+  const logos = (extra: { name: string; inside?: string }[]): HubIndex => {
+    const folders: HubIndex["folders"] = { root: folder("root", "Hub", null, ["top"], []), top: folder("top", "Logos & Brand", "root", ["shared"], []), shared: folder("shared", "Logos", "top", [], ["s1"]) };
+    const assets: HubIndex["assets"] = { s1: png("s1", "shared") };
+    extra.forEach(({ name, inside = "top" }, i) => {
+      const id = `x${i}`;
+      const files = [1, 2, 3].map((n) => `${id}-${n}`);
+      folders[id] = folder(id, name, inside, [], files);
+      for (const f of files) assets[f] = png(f, id);
+    });
+    return { rootId: "root", builtAt: 0, folders, assets };
+  };
+
+  it("never uses one location's logos, even when there are more of them", () => {
+    expect(sharedLogoFolder(logos([{ name: "Zingas of Omaha Logo Files" }]), ["Omaha"])?.id).toBe("shared");
+    expect(sharedLogoFolder(logos([{ name: "North Atlanta logos" }]), ["North Atlanta"])?.id).toBe("shared");
+    expect(sharedLogoFolder(logos([{ name: "Zinga\u2019s of Omaha" }, { name: "Logos", inside: "x0" }]), [])?.id).toBe("shared");
+  });
+  it("skips a location that isn't in the hub yet", () => {
+    expect(sharedLogoFolder(logos([{ name: "Zinga's of Greenville Logo Files" }]), ["Omaha"])?.id).toBe("shared");
+  });
+  it("still picks the fullest shared folder, and nothing when there isn't one", () => {
+    expect(sharedLogoFolder(logos([{ name: "Logo lockups" }]), ["Omaha", ""])?.id).toBe("x0");
+    expect(sharedLogoFolder(index, ["Omaha"])).toBeUndefined();
   });
 });
 

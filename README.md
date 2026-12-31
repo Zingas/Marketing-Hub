@@ -22,7 +22,7 @@ Files live in **Google Drive**. The hub reads a single Drive folder and shows it
 | **Monthly report** | One page to read or print: spend, leads, videos posted, what's next |
 | **Shared marketing fund** | The fund's balance, what it paid for and each location's share |
 | **Ask the hub** | Ask in plain words. Answers come from the plan, scripts, brand guide and other hub pages, with the source shown |
-| **Library** | The Drive folder by category, with the location's own logo, wrap, sign and card files on a shelf above it |
+| **Library** | The Drive folder by category, with the files made for the location (its own logo, sign, wrap and card files) in a section above it |
 | **Search**, **Saved files** | Find files by name, product, setting or type. Save files to a list and download them as one zip |
 | **Brand** | Logo do's and don'ts, logo downloads, colors with copyable HEX/RGB/CMYK, type, voice |
 | **Vehicle wrap** | The one approved wrap, with its sign-off date. Older versions lock |
@@ -110,7 +110,7 @@ To add something, drop it in the right folder. To add a new category, make a new
 - **Folder descriptions show up in the hub.** In Drive, right-click a folder → *Folder information* → *Description*.
 - **Use shortcuts to add existing folders without moving them.** Right-click a folder elsewhere in Drive → *Organize* → *Add shortcut*, and put the shortcut in the hub folder. The service account needs access to the original folder too.
 - **Hide drafts.** Any file or folder whose name starts with `_` stays in Drive but doesn't appear in the hub.
-- **The Brand page's logo downloads** come from the first folder with "logo" in its name.
+- **The Brand page's shared logo downloads** come from the folder with "logo" in its name that holds the most images. Folders named for one location, like "Zingas of Omaha Logo Files", are skipped. Put a location's own logos on its page in the hub instead (HQ → Locations), because everything in this folder is visible to every location.
 - **Category cover photos** come from the first JPG in each category, so put your best photo first, alphabetically.
 - **Changes appear within 5 minutes** (set by `HUB_CACHE_SECONDS`).
 
@@ -237,7 +237,7 @@ Franchisee Uploads (Shared Drive)/
 
 - **Library names and tags** changes what people see in the hub: a file's name, products, setting and end date. The file in Drive keeps its own name.
 - A file past its end date leaves the library, search, saved lists and zips on its own. It stays in Drive, and HQ can still see it on the names and tags page.
-- A location's **shelf** (its own logo, wrap, sign and card files) is filled on that location's page. Only that location and HQ see it. They live in a `_Location shelf` folder in the uploads Shared Drive.
+- **Files made for one location** (its own logo, sign, wrap and card files) are added on that location's page, under HQ → Locations. They show under "Made for" and the location's name on the Library and Brand pages, apart from the shared files. Only that location and HQ see them. HQ picks which location to look at. They live in a `_Location shelf` folder in the uploads Shared Drive.
 - **Vehicle wrap** always shows the wrap HQ signed off last. The files from older sign-offs lock, so only HQ can download them.
 - Zips are limited to 1 GB.
 

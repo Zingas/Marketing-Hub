@@ -82,6 +82,30 @@ export function isUnder(index: HubIndex, folderId: string, top: string): boolean
   return false;
 }
 
+const plainWords = (s: string) => ` ${s.toLowerCase().replace(/['\u2019]/g, "").replace(/[^a-z0-9]+/g, " ").trim()} `;
+
+/** Whether a folder, or one it's inside, is named for one location, like "Zingas of Omaha Logo Files". */
+function isForOneLocation(index: HubIndex, folderId: string, locations: string[]): boolean {
+  const names = locations.map(plainWords).filter((n) => n.trim());
+  for (let f: Folder | undefined = index.folders[folderId]; f && f.parentId; f = index.folders[f.parentId]) {
+    const name = plainWords(f.name);
+    if (name.includes(" zingas of ") || names.some((n) => name.includes(n))) return true;
+  }
+  return false;
+}
+
+/**
+ * The folder of logos every location uses. Of the folders with "logo" in the name, it's the one holding
+ * the most images directly, so a parent like "Logos & Brand" (PDFs, subfolders) doesn't win over its
+ * "Logos" subfolder. One location's own logos are never offered to the others.
+ */
+export function sharedLogoFolder(index: HubIndex, locations: string[]): Folder | undefined {
+  const images = (f: Folder) => f.assetIds.filter((id) => index.assets[id].kind === "image").length;
+  return Object.values(index.folders)
+    .filter((f) => f.parentId && /logo/i.test(f.name) && images(f) > 0 && !isForOneLocation(index, f.id, locations))
+    .sort((a, b) => images(b) - images(a))[0];
+}
+
 /** Photos and videos with a preview that have no product or setting yet, leaving out those with a suggestion to check. */
 export function needsTags(index: HubIndex, records: Pick<Records, "files">, folder = ""): Asset[] {
   const details = new Map(records.files.map((f) => [f.id, f]));

@@ -3,7 +3,7 @@ import { back, field } from "./admin-action";
 import { activeLocations, findLocation } from "./locations";
 import { sameName, splitList } from "./names";
 import { can, type Permission } from "./permissions";
-import { requirePermission } from "./session";
+import { requirePermission, requireViewer } from "./session";
 import { getSettings, getSettingsForAdmin, getSettingsFresh } from "./settings";
 import { SheetWriteError } from "./sheet-write";
 import { pickLocation } from "./social";
@@ -27,6 +27,17 @@ export async function openPlace(permission: Permission, wanted?: string): Promis
   const settings = canSwitch ? await getSettingsForAdmin() : await getSettings();
   const place = findLocation(settings, pickLocation(viewer, settings, wanted));
   return { viewer, settings, place, canSwitch, href: (path) => (canSwitch && place ? withLocation(path, place.name) : path) };
+}
+
+/**
+ * For pages that mix one location's files with shared ones. HQ gets the location they picked, or their
+ * own, or none. It never falls back to some other location, whose files would look like everyone's.
+ */
+export async function openToolkit(wanted?: string): Promise<Omit<PlacePage, "href">> {
+  const viewer = await requireViewer();
+  const canSwitch = can(viewer, "allLocations");
+  const settings = canSwitch ? await getSettingsForAdmin() : await getSettings();
+  return { viewer, settings, canSwitch, place: findLocation(settings, canSwitch ? (wanted ?? viewer.location) : viewer.location) };
 }
 
 export function withLocation(path: string, location: string): string {

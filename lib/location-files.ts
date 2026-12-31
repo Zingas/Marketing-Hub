@@ -114,6 +114,14 @@ export async function listDocs(location: string, includeHidden = false, shelf: S
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.modifiedTime.localeCompare(a.modifiedTime));
 }
 
+/** The files made for one location, or null if Drive can't be read, so the page around them still opens. */
+export async function readShelf(location: string): Promise<LocationDoc[] | null> {
+  return listDocs(location, false, "shelf").catch((error) => {
+    console.error("Shelf unavailable:", error);
+    return null;
+  });
+}
+
 /** The document, if it's in this location's folder. */
 async function docIn(location: string, fileId: string, shelf: Shelf): Promise<LocationDoc | null> {
   if (isDemo) return (await demoList(location, shelf)).find((d) => d.id === fileId) ?? null;

@@ -4114,6 +4114,17 @@ p + .asset-grid {
   margin-top: 12px;
 }
 
+/* Links land here, so keep the heading clear of the sticky header. */
+#shelf-heading {
+  scroll-margin-top: 110px;
+}
+
+.shelf-empty {
+  padding: 18px 20px;
+  border: 1.5px dashed var(--line);
+  border-radius: var(--radius-md);
+}
+
 .file-thumb {
   flex: none;
   width: 84px;

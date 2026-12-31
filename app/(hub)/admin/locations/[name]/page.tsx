@@ -297,8 +297,8 @@ export default async function LocationPage({ params, searchParams }: Props) {
           </section>
 
           <section className="ov-card" aria-labelledby="shelf-heading">
-            <h2 id="shelf-heading">Shelf</h2>
-            <p className="muted small">This location&rsquo;s own logo, wrap, sign and card files. They show above the shared library for everyone at the location.</p>
+            <h2 id="shelf-heading">Files made for {display}</h2>
+            <p className="muted small">Its own logo, sign, wrap and card files. They show under &ldquo;Made for {display}&rdquo; on the Library and Brand pages. Only HQ and people at this location see them.</p>
             {shelf === null ? (
               <p className="muted">Google Drive isn&rsquo;t responding. Reload in a minute.</p>
             ) : (
@@ -327,7 +327,7 @@ export default async function LocationPage({ params, searchParams }: Props) {
                     ))}
                   </ul>
                 ) : (
-                  <p className="muted">Nothing on the shelf yet.</p>
+                  <p className="muted">Nothing added yet.</p>
                 )}
                 {docsEnabled() && <DocUploader location={location.name} shelf />}
               </>

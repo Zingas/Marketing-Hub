@@ -2,24 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AssetGrid } from "@/components/AssetGrid";
 import { Logo } from "@/components/Logo";
+import { Shelf } from "@/components/Shelf";
 import { Swatches } from "@/components/Swatches";
 import { COLOR_RULE, LOGO_FILES, LOGO_RULE, TYPE_RULE, VOICE_PAIRS, VOICE_RULE, WORDS_TO_SKIP, WORDS_TO_USE } from "@/lib/brand";
 import { isDemo } from "@/lib/config";
 import { getLibrary, savedFiles } from "@/lib/library";
+import { sharedLogoFolder } from "@/lib/library-view";
+import { docsEnabled, readShelf } from "@/lib/location-files";
 import { can } from "@/lib/permissions";
-import { requireViewer } from "@/lib/session";
+import { openToolkit } from "@/lib/place";
 
 export const metadata: Metadata = { title: "Brand" };
 
-export default async function BrandPage() {
-  const viewer = await requireViewer();
-  const [index, saved] = await Promise.all([getLibrary(), savedFiles(viewer)]);
-  // Of the folders with "logo" in the name, use the one holding the most images directly,
-  // so a parent like "Logos & Brand" (PDFs, subfolders) doesn't win over its "Logos" subfolder.
-  const imageCount = (f: { assetIds: string[] }) => f.assetIds.filter((id) => index.assets[id].kind === "image").length;
-  const logoFolder = Object.values(index.folders)
-    .filter((f) => f.parentId && /logo/i.test(f.name) && imageCount(f) > 0)
-    .sort((a, b) => imageCount(b) - imageCount(a))[0];
+type Props = { searchParams: Promise<{ location?: string }> };
+
+export default async function BrandPage({ searchParams }: Props) {
+  const { viewer, settings, place, canSwitch } = await openToolkit((await searchParams).location);
+  const [index, saved, own] = await Promise.all([getLibrary(), savedFiles(viewer), place && docsEnabled() ? readShelf(place.name) : []]);
+  const logoFolder = sharedLogoFolder(index, settings.locations.flatMap((l) => [l.name, l.displayName]));
   const logoFiles = logoFolder ? logoFolder.assetIds.map((id) => index.assets[id]) : [];
 
   return (
@@ -54,9 +54,11 @@ export default async function BrandPage() {
         </div>
       </section>
 
+      {docsEnabled() && <Shelf className="brand-section" files={own} place={place} settings={settings} canSwitch={canSwitch} canEdit={can(viewer, "hq")} action="/brand" />}
+
       {logoFiles.length > 0 && (
         <section className="brand-section" aria-labelledby="logo-files-heading">
-          <h2 id="logo-files-heading">Logo files</h2>
+          <h2 id="logo-files-heading">Logo files shared with every location</h2>
           <p>
             {LOGO_FILES}{" "}
             {logoFolder && <Link href={`/library/${logoFolder.id}`}>See the whole folder</Link>}
