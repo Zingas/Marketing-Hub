@@ -57,7 +57,7 @@ export async function transaction<T>(work: (run: Run) => Promise<T>): Promise<T>
 const missingColumns = async (run: Run) => {
   const rows = await run<{ at: string }>("SELECT table_name || '.' || column_name AS at FROM information_schema.columns WHERE table_schema = 'hub'");
   const there = new Set(rows.map((r) => r.at));
-  return [...ALL_TABS.map(dbTable).flatMap((t) => t.columns.map((c) => `${t.title}.${c}`)), "state.home"].filter((c) => !there.has(c));
+  return [...ALL_TABS.map(dbTable).flatMap((t) => t.columns.map((c) => `${t.title}.${c}`)), "state.home", "visits.email"].filter((c) => !there.has(c));
 };
 
 /** Makes any table or column that isn't there yet. It only ever adds, so an older copy of the hub keeps working beside a newer one. */
@@ -75,6 +75,15 @@ async function makeSchema() {
       since timestamptz NOT NULL DEFAULT now(),
       by_whom text NOT NULL DEFAULT '',
       token text NOT NULL DEFAULT ''
+    )`);
+    // Who has been in the hub, one row per person per day (see lib/visits.ts).
+    await run(`CREATE TABLE IF NOT EXISTS hub.visits (
+      email text NOT NULL,
+      day date NOT NULL,
+      first_at timestamptz NOT NULL,
+      last_at timestamptz NOT NULL,
+      signed_in_at timestamptz,
+      PRIMARY KEY (email, day)
     )`);
     for (const t of ALL_TABS.map(dbTable)) {
       await run(`CREATE TABLE IF NOT EXISTS ${t.name} (

@@ -194,4 +194,6 @@ export interface Viewer {
   name: string;
   location: string;
   role: Role;
+  /** The HQ admin who's really signed in, when they're viewing the hub as this person (lib/view-as.ts). */
+  viewedBy?: { email: string; name: string };
 }

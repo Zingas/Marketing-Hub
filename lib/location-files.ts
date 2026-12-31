@@ -3,6 +3,7 @@ import { config, isDemo } from "./config";
 import { googleFetch, googleJson } from "./google";
 import type { LocationDoc } from "./types";
 import { folderIn, listUploads, safeName, trashUpload } from "./uploads";
+import { checkNotViewing } from "./view-as";
 
 // Files HQ keeps for one location, in the uploads Shared Drive, in folders that are NOT shared
 // with franchisees:
@@ -147,6 +148,7 @@ async function patch(fileId: string, body: object) {
 }
 
 export async function setDocFlag(location: string, fileId: string, flag: "pinned" | "hidden", on: boolean): Promise<boolean> {
+  await checkNotViewing();
   const doc = await docIn(location, fileId, "docs");
   if (!doc) return false;
   if (isDemo) {
@@ -159,6 +161,7 @@ export async function setDocFlag(location: string, fileId: string, flag: "pinned
 }
 
 export async function trashDoc(location: string, fileId: string, shelf: Shelf = "docs"): Promise<boolean> {
+  await checkNotViewing();
   const doc = await docIn(location, fileId, shelf);
   if (!doc) return false;
   if (isDemo) {

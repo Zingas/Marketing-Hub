@@ -8,10 +8,12 @@ import { formatPlanDate } from "@/lib/dates";
 import { allLocations, findLocation, locationHref } from "@/lib/locations";
 import { ROLE_HELP, ROLE_LABELS, ROLES, worksAcrossLocations, type Role } from "@/lib/permissions";
 import { getRecordsOrEmpty } from "@/lib/records";
-import { requireAdmin } from "@/lib/session";
+import { personToView, requireAdmin } from "@/lib/session";
 import { getSettingsForAdmin } from "@/lib/settings";
+import { formatMoment } from "@/lib/request-kinds";
 import type { HubLocation, HubUser } from "@/lib/types";
 import { isFixedAdmin } from "@/lib/user-admin";
+import { lastVisits, visitsKept } from "@/lib/visits";
 import { deletePersonAction, dismissAccessAction, letInAction, savePersonAction } from "./actions";
 
 export const metadata: Metadata = { title: "People" };
@@ -85,7 +87,18 @@ function findLocationName(locations: HubLocation[], name?: string) {
 
 export default async function PeoplePage({ searchParams }: Props) {
   const me = await requireAdmin();
-  const [params, settings, records] = await Promise.all([searchParams, getSettingsForAdmin(), getRecordsOrEmpty()]);
+  const [params, settings, records, visits] = await Promise.all([
+    searchParams,
+    getSettingsForAdmin(),
+    getRecordsOrEmpty(),
+    // This page can do without the log.
+    visitsKept()
+      ? lastVisits().catch((error) => {
+          console.error("Couldn't read the sign-in log:", error);
+          return null;
+        })
+      : null,
+  ]);
   const asking = records.access.filter((a) => a.status === "New");
   const locations = allLocations(settings);
   const q = (params.q ?? "").trim().toLowerCase();
@@ -104,12 +117,17 @@ export default async function PeoplePage({ searchParams }: Props) {
 
   return (
     <div className="wrap">
-      <div className="page-head">
-        <h1>People</h1>
-        <p>
-          Who can sign in, and what they see.
-          {config.allowedDomains.length > 0 && ` Anyone with an email at ${config.allowedDomains.join(" or ")} can also sign in and see the general pages, even if they aren't listed.`}
-        </p>
+      <div className="page-head with-action">
+        <div>
+          <h1>People</h1>
+          <p>
+            Who can sign in, and what they see. Press &ldquo;View as&rdquo; beside someone to look at the hub the way they do.
+            {config.allowedDomains.length > 0 && ` Anyone with an email at ${config.allowedDomains.join(" or ")} can also sign in and see the general pages, even if they aren't listed.`}
+          </p>
+        </div>
+        <Link className="button secondary" href="/admin/people/log">
+          Sign-in log
+        </Link>
       </div>
 
       <Notice notice={params.notice} error={params.error} />
@@ -210,6 +228,7 @@ export default async function PeoplePage({ searchParams }: Props) {
           {people.map((p) => {
             const location = findLocation(settings, p.location);
             const inList = settings.users.some((u) => u.email === p.email);
+            const lastHere = visits?.last.get(p.email);
             return (
               // Remounts after a save, so the edit panel closes and shows the new values.
               <li key={JSON.stringify(p)}>
@@ -223,6 +242,9 @@ export default async function PeoplePage({ searchParams }: Props) {
                       {p.email === me.email ? " (you)" : ""}
                     </strong>
                     <span className="muted small">{p.email}</span>
+                    {visits?.began && (
+                      <span className="muted small">{lastHere ? `Last here ${formatMoment(lastHere.toISOString())}` : `Not here since the log began on ${formatPlanDate(visits.began, "short")}`}</span>
+                    )}
                   </span>
                   <span className="record-meta">
                     <span className={worksAcrossLocations(p.role) ? "pill gold" : "pill"}>{ROLE_LABELS[p.role]}</span>{" "}
@@ -235,6 +257,14 @@ export default async function PeoplePage({ searchParams }: Props) {
                       <span className="warn">No location</span>
                     )}
                   </span>
+                  {personToView(p.email, settings) && (
+                    <form action="/api/view-as" method="post">
+                      <input type="hidden" name="email" value={p.email} />
+                      <button type="submit" className="button secondary small">
+                        View as<span className="visually-hidden"> {p.name || p.email}</span>
+                      </button>
+                    </form>
+                  )}
                 </div>
                 {inList ? (
                   <details className="edit-row">

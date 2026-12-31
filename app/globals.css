@@ -193,8 +193,40 @@ p {
   font-size: 0.85rem;
 }
 
-.account button:hover {
+.account button:hover,
+.account a:hover {
   color: var(--white);
+}
+
+.account a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+.account .switch-back {
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--deep-shade);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.account .switch-back:hover {
+  background: var(--tungsten);
+  color: var(--deep-shade);
+}
+
+.viewing-banner {
+  background: var(--gold);
+  color: var(--deep-shade);
+  font-size: 0.9rem;
+  padding: 9px 0;
+}
+
+.viewing-banner .wrap {
+  max-width: none;
+  padding-left: 26px;
 }
 
 @media (max-width: 900px) {
@@ -4222,6 +4254,7 @@ ul.ask-sources {
 @media print {
   .no-print,
   .demo-banner,
+  .viewing-banner,
   .site-header,
   .site-footer,
   .sidebar {

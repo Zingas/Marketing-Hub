@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { friendlyError } from "@/lib/admin-action";
 import { dropHeld, reshootAsked } from "@/lib/outbox";
 import { requirePermission } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
@@ -18,17 +19,18 @@ export async function reviewAction(form: FormData) {
   const review = decision === "approved" || decision === "reshoot" ? decision : null;
 
   let clip: StoredClip | null = null;
+  let problem = "Couldn't save that review. Reload and try again.";
   try {
     clip = await setReview(fileId, review, note);
   } catch (error) {
-    console.error("Saving the review failed:", error);
+    problem = friendlyError(error);
   }
   const message = clip ? await afterReview(clip, review) : "";
 
   const url = new URL(safeBack, "http://hub.local");
   url.searchParams.delete("notice");
   url.searchParams.delete("error");
-  url.searchParams.set(clip ? "notice" : "error", clip ? message : "Couldn't save that review. Reload and try again.");
+  url.searchParams.set(clip ? "notice" : "error", clip ? message : problem);
   redirect(`${url.pathname}${url.search}#${encodeURIComponent(fileId)}`);
 }
 

@@ -1,5 +1,6 @@
 import "server-only";
 import { config, isDemo } from "./config";
+import { checkNotViewing } from "./view-as";
 
 // Sends email through SendGrid. Nothing here decides whether an email should go out: that's
 // lib/outbox.ts, which holds each one until HQ approves it.
@@ -25,6 +26,7 @@ export function toHtml(body: string): string {
 }
 
 export async function sendEmail(message: { to: string[]; subject: string; body: string }): Promise<void> {
+  await checkNotViewing();
   if (isDemo) return;
   const res = await fetch("https://api.sendgrid.com/v3/mail/send", {
     method: "POST",

@@ -68,7 +68,7 @@ export function UploadPanel({ month, scriptId, scriptTitle, scriptLength, locati
     const res = await fetch(`/api/social/uploads?${params}&file=${encodeURIComponent(file.id)}&clip=${clip}`, { method: "PATCH" });
     if (!res.ok) {
       setFiles((list) => list.map((f) => (f.id === file.id ? { ...f, clip: file.clip } : f)));
-      setNotice("Couldn't change that clip. Try again.");
+      setNotice((await res.json().catch(() => ({}))).error ?? "Couldn't change that clip. Try again.");
     }
   };
 

@@ -6,6 +6,7 @@ import { getViewer } from "@/lib/session";
 import { resolveJobs } from "@/lib/social";
 import { createUploadToken } from "@/lib/upload-token";
 import { MAX_UPLOAD_BYTES, findUpload, isMediaFile, startUpload, trashUpload, uploadsEnabled } from "@/lib/uploads";
+import { LOOK_ONLY } from "@/lib/view-as";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 
@@ -13,6 +14,7 @@ const json = (body: unknown, status = 200) => Response.json(body, { status });
 export async function POST(request: Request) {
   const viewer = await getViewer();
   if (!viewer) return json({ error: "Sign in to upload." }, 401);
+  if (viewer.viewedBy) return json({ error: LOOK_ONLY }, 403);
   if (!can(viewer, "work")) return json({ error: "Your account can look but not upload." }, 403);
   if (!sameOrigin(request)) return json({ error: "Forbidden" }, 403);
   if (!uploadsEnabled()) return json({ error: "Uploads aren't set up yet." }, 503);
@@ -45,6 +47,7 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   const viewer = await getViewer();
   if (!viewer) return json({ error: "Sign in first." }, 401);
+  if (viewer.viewedBy) return json({ error: LOOK_ONLY }, 403);
   if (!can(viewer, "work") || !sameOrigin(request)) return json({ error: "Forbidden" }, 403);
   const file = await findUpload(new URL(request.url).searchParams.get("file") ?? "");
   const theirs = file?.job && (can(viewer, "hq") || file.job.location.toLowerCase() === viewer.location.toLowerCase());

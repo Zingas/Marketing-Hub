@@ -40,7 +40,7 @@ Files live in **Google Drive**. The hub reads a single Drive folder and shows it
 | **Scripts** | Write the month's scripts for every location or only some. Drafts, reorder, duplicate, copy a month forward |
 | **Announcements** | News for everyone, for locations that haven't launched, or for one location, with who has read it |
 | **Locations** | Each location's status, launch date, territories, town, people, plan, documents and scripts |
-| **People** | Everyone who can sign in and their role, plus requests for access |
+| **People** | Everyone who can sign in, their role and when they were last here, plus requests for access. The sign-in log lists every visit by day, and **View as** shows the hub the way one person sees it |
 | **Library names and tags** | Rename files, tag product and setting, and set an end date. Check AI's suggestions |
 | **Spend tracker** | Every location on one page: what it has committed to and signed, whether it meets its minimum, the local pieces coming up and where their creative stands, the go-to-market tally, and each month's spend. The number beside it in the menu is how many locations need attention |
 | **Franchise minimums** | What the franchise agreement says each location has to spend |
@@ -133,6 +133,8 @@ All of this is under **HQ** in the sidebar. HQ sees a change right away. Locatio
 - Pick a role for each person (see [Roles](#roles)). Everyone but HQ and editors belongs to one location and sees only that one.
 - Someone who isn't on the list can ask for access from the sign-in page. Their request waits at the top of the People page.
 - Anyone at a domain in `HUB_ALLOWED_DOMAINS` can sign in to the general pages without being listed.
+- **View as.** On **People**, an HQ admin can press **View as** beside anyone who isn't an HQ admin and see the hub as that person: their location, their pages, their saved files. It's only for looking. Until they press **Switch back** at the top right, nothing can be saved, sent or uploaded, in any tab of that browser. It counts as the admin's visit in the sign-in log, not the other person's.
+- **Sign-in log.** One line per person per day: when they signed in, and when they were first and last in the hub. A Google sign-in lasts 30 days, so most days they go straight in. Only HQ admins see it. It needs the database, starts the day this version goes live, and leaves out previews.
 - People in `HUB_ADMIN_EMAILS` are always admins and can only be changed in Vercel. You can't remove yourself or take away your own admin access.
 
 **Announcements** go to everyone, to locations that haven't launched yet, or to one location. HQ sees who has marked each one read.
@@ -192,7 +194,7 @@ Saving pauses while the move runs, usually for less than a minute. The hub copie
 - To undo a mistake, use Neon's restore. How far back it goes depends on the Neon plan. Try it on a branch first, because a restore takes every table back to that moment.
 - Previews without `DATABASE_URL` keep using the sheets, if they have the Google settings.
 
-**What's in it:** one table for each kind of record, in a schema called `hub`, plus `hub.state`, which says where the records live. Every field is a text column for now, the same as in the sheets, so cast dates and amounts when you query them. Each table also has `row_id` (which sets the order), `version`, `created_at` and `updated_at`. The hub makes any table or column it needs, and never removes one. Names come from `lib/tabs.ts` and `lib/tables.ts`, so if you rename something there, rename it in the database too.
+**What's in it:** one table for each kind of record, in a schema called `hub`, plus `hub.state`, which says where the records live, and `hub.visits`, the sign-in log. Every field is a text column for now, the same as in the sheets, so cast dates and amounts when you query them. Each table also has `row_id` (which sets the order), `version`, `created_at` and `updated_at`. The hub makes any table or column it needs, and never removes one. Names come from `lib/tabs.ts` and `lib/tables.ts`, so if you rename something there, rename it in the database too.
 
 ### Video uploads and reviews
 
@@ -353,10 +355,12 @@ app/login/            sign-in page, and asking for access
 app/api/files/        thumbnails and downloads streamed from Drive
 app/api/social/       clip uploads, playback and job photos
 app/api/videos/       finished videos
+app/api/view-as/      an HQ admin starting or stopping viewing the hub as someone else
 app/api/cron/         the daily job
 components/           what the pages are built from
 lib/permissions.ts    the roles and what each may do
 lib/session.ts        who's signed in, and whether they're still allowed
+lib/view-as.ts        an HQ admin looking at the hub as someone else; blocks every save while it's on
 lib/place.ts          which location a page or a save is for
 lib/drive.ts          reads the Drive folder tree into a cached index
 lib/library.ts        the library as one person sees it: names, tags, end dates, locks
@@ -365,6 +369,7 @@ lib/tables.ts         the private records, tab by tab; records.ts reads and save
 lib/sheet-write.ts    saves to the sheets, or the database once the records have moved
 lib/records-home.ts   says which of the two is in use
 lib/db.ts             the database connection, and making its tables; db-store.ts reads and saves rows
+lib/visits.ts         the sign-in log: who has been in the hub, and when
 lib/move.ts           the one-time move from the sheets to the database
 lib/fund.ts           the go-to-market fund and franchise minimum math
 lib/spend-watch.ts    which locations need attention on their minimums

@@ -17,7 +17,7 @@ export function RemoveFileButton({ url, name }: { url: string; name: string }) {
           if (!window.confirm(`Remove ${name}? It goes to the trash in Google Drive.`)) return;
           const res = await fetch(url, { method: "DELETE" }).catch(() => null);
           if (res?.ok) router.refresh();
-          else setProblem("Couldn't remove it. Try again.");
+          else setProblem((await res?.json().catch(() => null))?.error ?? "Couldn't remove it. Try again.");
         }}
       >
         Remove

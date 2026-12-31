@@ -7,6 +7,7 @@ import type { Viewer } from "@/lib/types";
 import { createUploadToken } from "@/lib/upload-token";
 import { MAX_UPLOAD_BYTES, startUpload, uploadsEnabled } from "@/lib/uploads";
 import { cutUploaded, finishedFolder } from "@/lib/videos";
+import { LOOK_ONLY } from "@/lib/view-as";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 
@@ -15,6 +16,7 @@ type Checked = { viewer: Viewer } | { problem: Response };
 async function check(request: Request): Promise<Checked> {
   const viewer = await getViewer();
   if (!viewer) return { problem: json({ error: "Sign in first." }, 401) };
+  if (viewer.viewedBy) return { problem: json({ error: LOOK_ONLY }, 403) };
   if (!can(viewer, "editing")) return { problem: json({ error: "Only HQ and video editors can upload finished videos." }, 403) };
   if (!sameOrigin(request)) return { problem: json({ error: "Forbidden" }, 403) };
   if (!uploadsEnabled()) return { problem: json({ error: "Uploads aren't set up yet." }, 503) };

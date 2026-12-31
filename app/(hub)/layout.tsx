@@ -12,6 +12,7 @@ import { needsReply } from "@/lib/request-kinds";
 import { getViewer } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 import { needAttention } from "@/lib/spend-watch";
+import { viewingAs } from "@/lib/view-as";
 import { switchDemoRole } from "./demo-role";
 
 // Every page depends on who is signed in and on live Drive data.
@@ -21,6 +22,7 @@ export const dynamic = "force-dynamic";
 export default async function HubLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();
   if (!viewer) redirect("/login");
+  const viewing = Boolean(await viewingAs());
   const hub = can(viewer, "hub");
   const hq = can(viewer, "hq");
   const review = can(viewer, "review");
@@ -60,7 +62,20 @@ export default async function HubLayout({ children }: { children: React.ReactNod
           </div>
         </div>
       )}
-      <Header viewer={viewer} />
+      {viewing && (
+        <div className="viewing-banner" role="status">
+          <div className="wrap">
+            {viewer.viewedBy ? (
+              <>
+                You&rsquo;re viewing the hub as <strong>{viewer.name}</strong> ({[ROLE_LABELS[viewer.role], home?.displayName].filter(Boolean).join(", ")}). You can look around, but nothing you press is saved or sent.
+              </>
+            ) : (
+              "You can't view the hub as that person anymore, so this is your own view. Switch back to make changes."
+            )}
+          </div>
+        </div>
+      )}
+      <Header viewer={viewer} viewing={viewing} />
       <div className="hub-shell">
         <Sidebar
           location={hub && home ? { name: home.name, displayName: home.displayName || home.name } : null}

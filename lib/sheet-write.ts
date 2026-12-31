@@ -8,6 +8,7 @@ import { recordsHome } from "./records-home";
 import { ensureRecordsSheet, RecordsNotPrivate } from "./records-sheet";
 import { invalidateSettings } from "./settings";
 import { normalizeRow, rowRef, type Tab } from "./tabs";
+import { checkNotViewing } from "./view-as";
 import { SheetWriteError, StaleRow } from "./write-error";
 
 // Saves the hub's records. Once HQ has moved them to the database (lib/records-home.ts) they're
@@ -124,6 +125,7 @@ export async function readRows(tab: Tab): Promise<Row[]> {
 
 export async function appendRows(tab: Tab, rows: string[][]) {
   if (!rows.length) return;
+  await checkNotViewing();
   const values = rows.map((r) => normalizeRow(tab, r));
   if (isDemo) {
     demoTab(tab).push(...values);
@@ -143,6 +145,7 @@ export function appendRow(tab: Tab, values: string[]) {
 /** Rewrites several rows, as readRows gave them, in one request, so they all change or none do. */
 export async function updateRows(tab: Tab, changes: { row: Row; values: string[] }[]) {
   if (!changes.length) return;
+  await checkNotViewing();
   if (isDemo) {
     for (const c of changes) demoTab(tab)[c.row.row - 2] = normalizeRow(tab, c.values);
   } else if (await inDatabase()) {
@@ -161,6 +164,7 @@ export function updateRow(tab: Tab, row: Row, values: string[]) {
 }
 
 export async function deleteRow(tab: Tab, { row, ...rest }: Row) {
+  await checkNotViewing();
   if (isDemo) {
     demoTab(tab).splice(row - 2, 1);
   } else if (await inDatabase()) {

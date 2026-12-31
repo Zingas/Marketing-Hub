@@ -5,6 +5,7 @@ import { googleFetch, googleJson } from "./google";
 import { monthFolderName, slugify } from "./months";
 import { safeName, scriptFolderName } from "./names";
 import type { ClipKind, JobDetails, Script, Upload } from "./types";
+import { checkNotViewing } from "./view-as";
 
 export { safeName, scriptFolderName };
 
@@ -323,6 +324,7 @@ function property(text: string, max = 100): string {
 
 /** Changes whether a clip is someone on camera or B-roll. */
 export async function setClipKind(fileId: string, folderId: string, clip: ClipKind): Promise<boolean> {
+  await checkNotViewing();
   const found = await findUpload(fileId);
   if (found?.parentId !== folderId) return false;
   if (isDemo) {
@@ -337,6 +339,7 @@ export const MAX_REVIEW_NOTE = 100;
 
 /** Records HQ's review of an uploaded clip. Passing null clears it. Returns the clip, or null if it isn't one of the hub's. */
 export async function setReview(fileId: string, review: "approved" | "reshoot" | null, note: string): Promise<StoredClip | null> {
+  await checkNotViewing();
   const clip = await findUpload(fileId);
   if (!clip || isPrivatePath(clip.path)) return null;
   const trimmed = property(note, MAX_REVIEW_NOTE);
@@ -424,6 +427,7 @@ export async function startUpload(
   origin: string | null,
   extra: UploadExtra = {},
 ): Promise<string> {
+  await checkNotViewing();
   if (isDemo) {
     const id = randomUUID();
     demo.sessions.set(id, { folderId, name: file.name, size: file.size, mimeType: file.type, received: 0, uploadedBy: uploader.name, extra, chunks: [] });
@@ -513,6 +517,7 @@ export async function sendChunk(sessionUrl: string, chunk: ArrayBuffer, contentR
 
 /** Moves an upload to the trash, but only if it's in the expected script folder. */
 export async function trashUpload(fileId: string, folderId: string): Promise<boolean> {
+  await checkNotViewing();
   if (isDemo) {
     const list = demo.files.get(folderId) ?? [];
     const next = list.filter((f) => f.id !== fileId);

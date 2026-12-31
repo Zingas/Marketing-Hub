@@ -5,6 +5,7 @@ import { Logo } from "@/components/Logo";
 import { askForAccess, readAsk } from "@/lib/access-requests";
 import { isDemo } from "@/lib/config";
 import { getViewer, homeFor } from "@/lib/session";
+import { stopViewing } from "@/lib/view-as";
 
 export const metadata: Metadata = { title: "Sign in" };
 export const dynamic = "force-dynamic";
@@ -25,6 +26,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   async function signInWithGoogle() {
     "use server";
+    // Whoever signs in next might be someone else.
+    await stopViewing();
     await signIn("google", { redirectTo: "/" });
   }
 
